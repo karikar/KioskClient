@@ -34,6 +34,7 @@ internal sealed class AdminForm : Form
     private readonly TextBox _pin1 = new() { UseSystemPasswordChar = true, MaxLength = 8, PlaceholderText = "változatlan" };
     private readonly TextBox _pin2 = new() { UseSystemPasswordChar = true, MaxLength = 8 };
     private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(640, 0) };
+    private readonly Label _updateStatus = new() { AutoSize = true, MaximumSize = new Size(640, 0) };
 
     public AdminResult Result { get; private set; } = AdminResult.None;
     public KioskConfig UpdatedConfig { get; private set; }
@@ -117,6 +118,29 @@ internal sealed class AdminForm : Form
         Row("Új PIN", _pin1);
         Row("Új PIN még egyszer", _pin2);
 
+        Section("Programfrissítés");
+        Full(_updateStatus);
+        var updateButtons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0) };
+        foreach (var (text, handler) in new (string, EventHandler)[]
+                 {
+                     ("Frissítés keresése", async (_, _) => await CheckUpdates()),
+                     ("Frissítés most", (_, _) => UpdateNow()),
+                 })
+        {
+            var b = new Button
+            {
+                Text = text,
+                AutoSize = true,
+                MinimumSize = new Size(0, 40),
+                Padding = new Padding(8, 2, 8, 2),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(0xf4, 0xf7, 0xfb),
+            };
+            b.Click += handler;
+            updateButtons.Controls.Add(b);
+        }
+        Full(updateButtons);
+
         Section("Állapot");
         Full(_status);
 
@@ -151,6 +175,7 @@ internal sealed class AdminForm : Form
 
         LoadValues();
         UpdateStatus(null);
+        ShowUpdateStatus(null);
     }
 
     private void LoadValues()
@@ -165,6 +190,75 @@ internal sealed class AdminForm : Form
         _kioskMode.Checked = _config.KioskMode;
         _enforce.Checked = _config.EnforceAllowlist;
         if (!_config.HasPin) _pin1.PlaceholderText = "kötelező";
+    }
+
+    private void ShowUpdateStatus(string? extra)
+    {
+        var settings = UpdateSettings.Load();
+        var status = SelfUpdate.LoadStatus();
+        var lines = new List<string> { $"Telepített verzió: {AppInfo.Version}" };
+        if (settings == null)
+        {
+            lines.Add("Az önfrissítés nincs beállítva (nem az install.ps1-gyel telepített példány).");
+        }
+        else
+        {
+            var window = settings.Window.Length > 0 ? $", karbantartási ablak: {settings.Window}" : "";
+            lines.Add($"Forrás: {settings.Owner}/{settings.Repo} – {(settings.Enabled ? "automatikus, óránként" : "KIKAPCSOLVA")}{window}");
+        }
+        if (status != null)
+        {
+            lines.Add($"Utolsó ellenőrzés: {status.Checked:yyyy-MM-dd HH:mm} – {status.State}: {status.Message}");
+        }
+        if (extra != null) lines.Add(extra);
+        _updateStatus.Text = string.Join(Environment.NewLine, lines);
+    }
+
+    private async Task CheckUpdates()
+    {
+        UseWaitCursor = true;
+        Enabled = false;
+        try
+        {
+            var latest = await SelfUpdate.GetLatestAsync(UpdateSettings.Load() ?? new UpdateSettings());
+            ShowUpdateStatus(latest == null
+                ? "Keresés: a legújabb kiadásban nincs Windows csomag."
+                : latest.Version > SelfUpdate.CurrentVersion
+                    ? $"Keresés: ELÉRHETŐ az új verzió: {latest.Version} – „Frissítés most”."
+                    : $"Keresés: naprakész (legújabb kiadás: {latest.Version}).");
+        }
+        catch (Exception ex)
+        {
+            ShowUpdateStatus($"Keresés: hiba – {ex.Message}");
+        }
+        finally
+        {
+            Enabled = true;
+            UseWaitCursor = false;
+        }
+    }
+
+    private void UpdateNow()
+    {
+        if (UpdateSettings.Load() == null)
+        {
+            Warn("Ez a példány nem az install.ps1-gyel lett telepítve, ezért nem frissíthető innen.");
+            return;
+        }
+        if (MessageBox.Show(this, "Frissítés most? Ha van újabb verzió, települ, és a kiosk néhány percen belül újraindul.",
+                "Programfrissítés", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        {
+            return;
+        }
+        try
+        {
+            ShowUpdateStatus(SelfUpdate.RequestUpdateNow());
+            Log.Info("Admin: frissítés most");
+        }
+        catch (Exception ex)
+        {
+            Warn(ex.Message);
+        }
     }
 
     private void UpdateStatus(string? extra)

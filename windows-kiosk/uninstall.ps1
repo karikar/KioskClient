@@ -20,6 +20,8 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 
 Get-ScheduledTask -TaskName "KioskClient" -ErrorAction SilentlyContinue | Stop-ScheduledTask -ErrorAction SilentlyContinue
 Unregister-ScheduledTask -TaskName "KioskClient" -Confirm:$false -ErrorAction SilentlyContinue
+Get-ScheduledTask -TaskName "KioskClient-Update" -ErrorAction SilentlyContinue | Stop-ScheduledTask -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName "KioskClient-Update" -Confirm:$false -ErrorAction SilentlyContinue
 Get-Process -Name "KioskClient" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
 

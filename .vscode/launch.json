@@ -1,8 +1,71 @@
 {
-  // KIOSK TV (Samsung Tizen) – Run and Debug konfigurációk.
-  // A telepítést a samsung-tv/tools/deploy.mjs végzi (Tizen Studio CLI: C:\tizen-studio).
+  // KIOSK – Run and Debug konfigurációk.
+  //  - Windows kliens (windows-kiosk/): C# (coreclr) és PowerShell; a C# és a
+  //    PowerShell VS Code bővítmény kell hozzá. A teszt futtatás külön adatmappát
+  //    használ (windows-kiosk/.kiosk-teszt), és KIOSK_WINDOWED=1 miatt ablakban fut.
+  //  - KIOSK TV (Samsung Tizen): a telepítést a samsung-tv/tools/deploy.mjs végzi
+  //    (Tizen Studio CLI: C:\tizen-studio).
   "version": "0.2.0",
   "configurations": [
+    {
+      "name": "🧪 KIOSK Windows: tesztek",
+      "type": "PowerShell",
+      "request": "launch",
+      "script": "${workspaceFolder}/windows-kiosk/tools/test.ps1",
+      "cwd": "${workspaceFolder}/windows-kiosk"
+    },
+    {
+      "name": "🪟 KIOSK Windows: futtatás ablakban (teszt adatmappával)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "windows-kiosk: build",
+      "program": "${workspaceFolder}/windows-kiosk/src/KioskWin/bin/Debug/net10.0-windows/KioskClient.dll",
+      "args": ["--no-watchdog"],
+      "cwd": "${workspaceFolder}/windows-kiosk",
+      "env": {
+        "KIOSK_HOME": "${workspaceFolder}/windows-kiosk/.kiosk-teszt",
+        "KIOSK_WINDOWED": "1"
+      },
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "🪟 KIOSK Windows: felügyelővel (újraindítás teszt)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "windows-kiosk: build",
+      "program": "${workspaceFolder}/windows-kiosk/src/KioskWin/bin/Debug/net10.0-windows/KioskClient.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/windows-kiosk",
+      "env": {
+        "KIOSK_HOME": "${workspaceFolder}/windows-kiosk/.kiosk-teszt",
+        "KIOSK_WINDOWED": "1"
+      },
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "⚙️ KIOSK Windows: admin felület (teszt adatmappával)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "windows-kiosk: build",
+      "program": "${workspaceFolder}/windows-kiosk/src/KioskWin/bin/Debug/net10.0-windows/KioskClient.dll",
+      "args": ["--admin"],
+      "cwd": "${workspaceFolder}/windows-kiosk",
+      "env": {
+        "KIOSK_HOME": "${workspaceFolder}/windows-kiosk/.kiosk-teszt"
+      },
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "📦 KIOSK Windows: kiadási csomag (.zip) készítése",
+      "type": "PowerShell",
+      "request": "launch",
+      "script": "${workspaceFolder}/windows-kiosk/tools/make-release.ps1",
+      "args": ["-OutDir", "${workspaceFolder}/windows-kiosk/dist"],
+      "cwd": "${workspaceFolder}/windows-kiosk"
+    },
     {
       "name": "📺 KIOSK TV: telepítés a TV-re",
       "type": "node",

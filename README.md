@@ -16,4 +16,5 @@ automatikus programfrissítéssel.
 - Új verzió kiadása: `debian-kiosk/VERSION` átírása, majd `git tag vX.Y.Z`
   és `git push origin main vX.Y.Z` – a kioskok óránként figyelik a
   [Releases](../../releases) oldalt, és maguktól frissülnek. Ugyanez a tag a
-  Windows-csomagot is elkészíti (a Windows kliens még nem frissül magától).
+  Windows-csomagot is elkészíti; a Windows kliensek (1.7.0 utáni verziótól)
+  szintén óránként frissülnek maguktól.

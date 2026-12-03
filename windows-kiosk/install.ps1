@@ -19,6 +19,18 @@
 .PARAMETER NoAutostart
     Ne legyen automatikus indítás (csak a Start menüből indítható).
 
+.PARAMETER NoUpdate
+    Ne frissüljön magától (a "Frissítés most" gomb az admin felületen ettől
+    még működik).
+
+.PARAMETER UpdateWindow
+    Karbantartási ablak az automatikus frissítéshez, pl. "02-05"
+    (02:00–04:59). Üresen hagyva bármikor települhet (a kiosk ilyenkor
+    néhány másodpercre újraindul).
+
+.PARAMETER UpdateIntervalMinutes
+    Milyen gyakran keressen új verziót (perc, alapból 60).
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\install.ps1 -KioskUser kiosk
 #>
@@ -26,11 +38,19 @@
 param(
     [string]$KioskUser = "",
     [string]$InstallDir = "$env:ProgramFiles\KioskClient",
-    [switch]$NoAutostart
+    [switch]$NoAutostart,
+    [switch]$NoUpdate,
+    [ValidatePattern('^$|^\d{1,2}-\d{1,2}$')]
+    [string]$UpdateWindow = "",
+    [ValidateRange(15, 1440)]
+    [int]$UpdateIntervalMinutes = 60,
+    [string]$UpdateOwner = "karikar",
+    [string]$UpdateRepo = "KioskClient"
 )
 
 $ErrorActionPreference = "Stop"
 $TaskName = "KioskClient"
+$UpdateTaskName = "KioskClient-Update"
 $DataDir = Join-Path $env:ProgramData "KioskClient"
 $Exe = Join-Path $InstallDir "KioskClient.exe"
 
@@ -58,14 +78,26 @@ if ($wv2) {
 
 # --- futó példány leállítása (frissítés) --------------------------------------
 Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue | Stop-ScheduledTask -ErrorAction SilentlyContinue
+Get-ScheduledTask -TaskName $UpdateTaskName -ErrorAction SilentlyContinue | Stop-ScheduledTask -ErrorAction SilentlyContinue
 Get-Process -Name "KioskClient" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
 
 # --- fájlok -------------------------------------------------------------------
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Get-ChildItem -Path $source -File | Where-Object { $_.Extension -notin ".zip", ".sha256" } |
+Get-ChildItem -Path $source -File | Where-Object { $_.Extension -notin ".zip", ".sha256" -and $_.Name -ne "update.json" } |
     Copy-Item -Destination $InstallDir -Force
+Get-ChildItem -Path $InstallDir -Filter "*.old-*" -File | Remove-Item -Force -ErrorAction SilentlyContinue
 Write-Host "Program: $InstallDir"
+
+# Önfrissítés forrása: a programmappában (csak rendszergazda írhatja), nem a
+# felhasználók által írható adatmappában – a frissítő SYSTEM-ként fut.
+$updateJson = [ordered]@{
+    enabled = (-not $NoUpdate)
+    owner   = $UpdateOwner
+    repo    = $UpdateRepo
+    window  = $UpdateWindow
+} | ConvertTo-Json
+[IO.File]::WriteAllText((Join-Path $InstallDir "update.json"), $updateJson, (New-Object Text.UTF8Encoding $false))
 
 # Adatmappa: a felhasználók írhatják (a kiosk normál felhasználóként fut).
 New-Item -ItemType Directory -Force -Path $DataDir, (Join-Path $DataDir "docs") | Out-Null
@@ -102,6 +134,31 @@ if (-not $NoAutostart) {
     $who = if ($KioskUser) { $KioskUser } else { "minden felhasználó" }
     Write-Host "Automatikus indítás: bejelentkezéskor ($who)"
 }
+
+# --- önfrissítés (SYSTEM) -----------------------------------------------------
+# Indításkor (10 perc késleltetéssel) és utána $UpdateIntervalMinutes percenként.
+# A -NoUpdate esetén is létrejön, mert az admin "Frissítés most" gombja ezt
+# indítja; ilyenkor a program csak kérésre frissít.
+Unregister-ScheduledTask -TaskName $UpdateTaskName -Confirm:$false -ErrorAction SilentlyContinue
+$updAction = New-ScheduledTaskAction -Execute $Exe -Argument "--self-update" -WorkingDirectory $InstallDir
+$updTriggers = @(
+    (New-ScheduledTaskTrigger -AtStartup),
+    (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes $UpdateIntervalMinutes))
+)
+$updTriggers[0].Delay = "PT10M"
+$updSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
+$updPrincipal = New-ScheduledTaskPrincipal -UserId "NT AUTHORITY\SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+Register-ScheduledTask -TaskName $UpdateTaskName -Action $updAction -Trigger $updTriggers -Settings $updSettings `
+    -Principal $updPrincipal -Description "KIOSK – program önfrissítés GitHub Release-ből" | Out-Null
+
+# A bejelentkezett felhasználók elindíthatják (admin "Frissítés most"), de nem módosíthatják.
+$svc = New-Object -ComObject Schedule.Service
+$svc.Connect()
+$svc.GetFolder("\").GetTask($UpdateTaskName).SetSecurityDescriptor("D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;AU)", 0)
+$mode = if ($NoUpdate) { "csak kérésre (admin: Frissítés most)" } else { "$UpdateIntervalMinutes percenként" }
+if ($UpdateWindow) { $mode += ", karbantartási ablak: $UpdateWindow" }
+Write-Host "Önfrissítés: $mode ($UpdateOwner/$UpdateRepo)"
 
 $version = (Get-Item $Exe).VersionInfo.ProductVersion
 Write-Host ""

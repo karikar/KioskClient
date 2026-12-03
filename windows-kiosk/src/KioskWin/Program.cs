@@ -11,6 +11,7 @@ namespace KioskWin;
 ///   KioskClient.exe                 felügyelő + böngésző (éles üzem)
 ///   KioskClient.exe --no-watchdog   csak a böngésző, felügyelő nélkül (teszt)
 ///   KioskClient.exe --admin         csak az admin beállítások
+///   KioskClient.exe --self-update   önfrissítés (a KioskClient-Update SYSTEM feladat futtatja)
 /// </summary>
 internal static class Program
 {
@@ -29,6 +30,10 @@ internal static class Program
             return 1;
         }
 
+        if (args.Contains("--self-update", StringComparer.OrdinalIgnoreCase))
+        {
+            return RunSelfUpdate(args);
+        }
         if (args.Contains("--admin", StringComparer.OrdinalIgnoreCase)) return RunAdminOnly();
         if (args.Contains("--browser", StringComparer.OrdinalIgnoreCase) ||
             args.Contains("--no-watchdog", StringComparer.OrdinalIgnoreCase))
@@ -38,48 +43,115 @@ internal static class Program
         return RunSupervisor();
     }
 
+    /// <summary>A program saját exe-je (dotnet-tel indítva is az apphost; frissítés után az új fájl).</summary>
+    private static string SelfExe => Path.Combine(AppContext.BaseDirectory, "KioskClient.exe");
+
+    /// <summary>A lemezen lévő exe verziója (önfrissítés után eltér a futó példányétól).</summary>
+    private static string? DiskVersion()
+    {
+        try
+        {
+            return FileVersionInfo.GetVersionInfo(SelfExe).ProductVersion?.Split('+')[0];
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static int RunSupervisor()
     {
-        using var mutex = new Mutex(true, @"Local\KioskClient.Supervisor", out var createdNew);
+        var mutex = new Mutex(true, @"Local\KioskClient.Supervisor", out var createdNew);
         if (!createdNew)
         {
+            mutex.Dispose();
             return 0; // már fut
         }
 
         Log.Info($"Felügyelő indul (verzió {AppInfo.Version})");
         var crashes = new Queue<DateTime>();
-        while (true)
+        try
         {
-            int code;
-            try
+            while (true)
             {
-                using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--browser") { UseShellExecute = false })!;
-                p.WaitForExit();
-                code = p.ExitCode;
+                int code;
+                try
+                {
+                    using var p = Process.Start(new ProcessStartInfo(SelfExe, "--browser") { UseShellExecute = false })!;
+                    p.WaitForExit();
+                    code = p.ExitCode;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"A böngésző nem indítható: {ex.Message}");
+                    code = ExitCodes.Crashed;
+                }
+
+                if (code == ExitCodes.Exit)
+                {
+                    Log.Info("Felügyelő leáll (admin kilépés)");
+                    return 0;
+                }
+
+                // Önfrissítés után az új exe-nek adjuk át a felügyeletet.
+                var disk = DiskVersion();
+                if (disk != null && disk != AppInfo.Version)
+                {
+                    Log.Info($"Új programverzió a lemezen ({AppInfo.Version} → {disk}), a felügyelő átadja a helyét");
+                    mutex.ReleaseMutex();
+                    mutex.Dispose();
+                    mutex = null!;
+                    Process.Start(new ProcessStartInfo(SelfExe) { UseShellExecute = false })?.Dispose();
+                    return 0;
+                }
+
+                if (code is ExitCodes.Restart or ExitCodes.Updated)
+                {
+                    continue;
+                }
+
+                // Összeomlás vagy bezárás: újraindítás, sűrű hibánál lassítva.
+                var now = DateTime.Now;
+                crashes.Enqueue(now);
+                while (crashes.Count > 0 && now - crashes.Peek() > TimeSpan.FromMinutes(2)) crashes.Dequeue();
+                var delay = crashes.Count >= 5 ? TimeSpan.FromSeconds(30) : TimeSpan.FromSeconds(2);
+                Log.Warn($"A böngésző kilépett ({code}), újraindítás {delay.TotalSeconds:0} mp múlva");
+                Thread.Sleep(delay);
             }
-            catch (Exception ex)
+        }
+        finally
+        {
+            mutex?.Dispose();
+        }
+    }
+
+    private static int RunSelfUpdate(string[] args)
+    {
+        var force = args.Contains("--force", StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (!args.Contains("--runner", StringComparer.OrdinalIgnoreCase))
             {
-                Log.Error($"A böngésző nem indítható: {ex.Message}");
-                code = ExitCodes.Crashed;
+                using var mutex = new Mutex(true, @"Global\KioskClient.Update", out var createdNew);
+                if (!createdNew)
+                {
+                    return 0; // egy frissítés már fut
+                }
+                return SelfUpdate.RunViaRunner(force);
             }
 
-            if (code == ExitCodes.Exit)
+            var i = Array.FindIndex(args, a => a.Equals("--install-dir", StringComparison.OrdinalIgnoreCase));
+            if (i < 0 || i + 1 >= args.Length)
             {
-                Log.Info("Felügyelő leáll (admin kilépés)");
-                return 0;
+                Log.Error("Önfrissítés: hiányzó --install-dir");
+                return 1;
             }
-            if (code == ExitCodes.Restart)
-            {
-                continue;
-            }
-
-            // Összeomlás vagy bezárás: újraindítás, sűrű hibánál lassítva.
-            var now = DateTime.Now;
-            crashes.Enqueue(now);
-            while (crashes.Count > 0 && now - crashes.Peek() > TimeSpan.FromMinutes(2)) crashes.Dequeue();
-            var delay = crashes.Count >= 5 ? TimeSpan.FromSeconds(30) : TimeSpan.FromSeconds(2);
-            Log.Warn($"A böngésző kilépett ({code}), újraindítás {delay.TotalSeconds:0} mp múlva");
-            Thread.Sleep(delay);
+            return SelfUpdate.RunAsync(force, args[i + 1]).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Önfrissítés: váratlan hiba: {ex}");
+            return 1;
         }
     }
 
@@ -108,7 +180,7 @@ internal static class Program
             }
         }
 
-        Log.Info($"Böngésző indul (verzió {AppInfo.Version}, kiosk mód: {config.KioskMode})");
+        Log.Info($"Böngésző indul (verzió {AppInfo.Version}, kiosk mód: {config.KioskMode}{(AppInfo.ForceWindowed ? ", KIOSK_WINDOWED=1 → ablakos" : "")})");
         while (true)
         {
             using var form = new MainForm(config);

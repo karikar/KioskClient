@@ -23,6 +23,7 @@ Samsung TV. A kezdőlap, a dokumentumlista és a téma is ugyanaz.
 | Ctrl+Alt+A admin (PIN) | Ctrl+Alt+A → PIN → helyi beállítások (lásd lent) |
 | Helyi dokumentumok | `C:\ProgramData\KioskClient\docs`: PDF, kép, videó, hang a beépített nézőben |
 | nincs menü, címsor, jobb klikk, fejlesztői eszköz | ugyanígy; új ablak helyett ugyanabban a nézetben nyílik; letöltés tiltva |
+| `kiosk-update.timer` önfrissítés GitHub Release-ből | `KioskClient-Update` ütemezett feladat (SYSTEM, óránként), lásd [Önfrissítés](#önfrissítés) |
 
 Mindkét allowlist-séma (örökölt és `sites`) működik, a `hidden_urls`,
 `extra_domains`, `allowed: false` mezőkkel együtt. A normalizálás a
@@ -52,7 +53,9 @@ tesztesetekkel.
 
    - `-KioskUser kiosk`: csak a `kiosk` felhasználó bejelentkezésekor indul
      (ajánlott; elhagyva minden felhasználónál indul);
-   - `-NoAutostart`: nincs automatikus indítás, csak Start menüből.
+   - `-NoAutostart`: nincs automatikus indítás, csak Start menüből;
+   - `-UpdateWindow 02-05`: az automatikus frissítés csak 02:00–04:59 között
+     települ; `-NoUpdate`: csak kérésre frissül; `-UpdateIntervalMinutes 60`.
 
 3. Első induláskor a beállító ablak kéri:
    - GitHub **tulajdonos / repó / ág / fájl** (alapból
@@ -63,8 +66,11 @@ tesztesetekkel.
 
    A **Szinkron most** gombbal azonnal kipróbálható a beállítás.
 
-Frissítés: az új csomagból ugyanígy futtasd az `install.ps1`-et; a beállítások
-megmaradnak.
+Frissítés: magától történik (lásd [Önfrissítés](#önfrissítés)); kézzel az új
+csomagból ugyanígy futtasd az `install.ps1`-et. A beállítások megmaradnak.
+
+> Az **1.7.0** még nem tud magától frissíteni: az önfrissítést tartalmazó
+> verziót egyszer kézzel kell feltenni (`install.ps1`), utána már automatikus.
 
 Eltávolítás: `.\uninstall.ps1` (az adatokkal együtt: `.\uninstall.ps1 -Purge`).
 
@@ -73,6 +79,8 @@ Eltávolítás: `.\uninstall.ps1` (az adatokkal együtt: `.\uninstall.ps1 -Purge
 | Hely | Tartalom |
 |---|---|
 | `C:\Program Files\KioskClient\` | a program |
+| `C:\Program Files\KioskClient\update.json` | önfrissítés forrása és ütemezése (csak rendszergazda írhatja) |
+| `C:\ProgramData\KioskClient\state\update-status.json` | az utolsó frissítés-ellenőrzés eredménye |
 | `C:\ProgramData\KioskClient\config.json` | beállítások; a token DPAPI-val titkosítva, a PIN sózott PBKDF2-hash |
 | `C:\ProgramData\KioskClient\state\allowlist.json` | a legutóbbi érvényes (normalizált) lista |
 | `C:\ProgramData\KioskClient\docs\` | helyi dokumentumok |
@@ -91,6 +99,8 @@ PIN után:
 - **Csak az engedélyezett domainek** – kikapcsolva nincs szűrés;
 - GitHub forrás és token, PIN csere;
 - **Szinkron most**, állapot (utolsó szinkron, betöltött oldalak száma);
+- **Programfrissítés**: telepített verzió, utolsó ellenőrzés eredménye,
+  **Frissítés keresése** és **Frissítés most**;
 - **Kilépés a kioskból**, **Windows újraindítása**, **Leállítás**.
 
 Az admin a Start menü **KIOSK admin** parancsikonjával (`KioskClient.exe
@@ -99,6 +109,44 @@ Az admin a Start menü **KIOSK admin** parancsikonjával (`KioskClient.exe
 > Az allowlist *tartalmát* (oldalak, extra domainek, rejtett URL-ek, TV
 > panelek) továbbra is a Debian kiosk admin felülete vagy közvetlenül a
 > GitHub szerkeszti; a Windows-kliens ezt csak olvassa.
+
+---
+
+## Önfrissítés
+
+A Debian `kiosk-update.sh` megfelelője. Az `install.ps1` létrehoz egy
+**`KioskClient-Update`** ütemezett feladatot, ami **SYSTEM**-ként fut (a
+`Program Files` mappát a kiosk felhasználó nem írhatja): indítás után 10
+perccel, majd óránként.
+
+```
+GitHub: v1.8.0 tag ──▶ release workflow ──▶ Release: KioskClient-windows-1.8.0.zip (+ .sha256)
+                                                       │
+  KioskClient-Update (SYSTEM, óránként) ──▶ releases/latest
+     1. újabb, mint a telepített?                       (nem → kilép)
+     2. karbantartási ablakban vagyunk?                 (nem → csak jelzi: elérhető)
+     3. letöltés a programmappába + SHA-256 + az exe verziója egyezik?
+     4. fájlcsere; hiba esetén minden visszaáll, a hibás verziót megjegyzi
+     5. a böngésző kilép, a felügyelő már az új exe-t indítja (pár mp)
+```
+
+- Csak a `releases/latest` számít: **draft** és **pre-release** kiadást nem
+  telepít, és **visszalépni** sem fog.
+- Csak `.sha256`-tal ellátott csomagot fogad el (a release workflow készíti).
+- A frissítés **forrása** (`update.json`) a programmappában van, nem a
+  felhasználók által írható adatmappában – így a kiosk felhasználó nem
+  irányíthatja át a SYSTEM-ként futó frissítőt saját csomagra. A letöltés és a
+  kicsomagolás is a programmappán belül (`_update\`) történik.
+- A frissítő nem a lecserélendő exe-ből fut: bemásolja magát a
+  `_update\runner\` mappába, és onnan dolgozik.
+- **Azonnali frissítés:** Ctrl+Alt+A → PIN → **Frissítés most** (a
+  karbantartási ablakot nem várja meg, és a korábban hibásnak jelölt verziót
+  is újrapróbálja). A gomb a SYSTEM feladatot indítja; ezt az `install.ps1`
+  engedi meg a bejelentkezett felhasználóknak (módosítani nem tudják).
+- Napló: `C:\ProgramData\KioskClient\logs\kiosk.log`; kézzel (rendszergazdaként):
+  `schtasks /Run /TN KioskClient-Update`, vagy
+  `"C:\Program Files\KioskClient\KioskClient.exe" --self-update --force`.
+- Kikapcsolás: `install.ps1 -NoUpdate` (a „Frissítés most” gomb ettől még működik).
 
 ---
 
@@ -146,6 +194,24 @@ Nincs `X-Frame-Options` gond: a kiosk teljes lapként nyitja meg az oldalakat.
 
 ## Fejlesztés
 
+**VS Code – Run and Debug** (a C# és a PowerShell bővítmény kell hozzá):
+
+| Konfiguráció | Mire |
+|---|---|
+| 🧪 KIOSK Windows: tesztek | az összes xUnit teszt (`tools/test.ps1`) |
+| 🪟 KIOSK Windows: futtatás ablakban (teszt adatmappával) | C# hibakeresővel, felügyelő nélkül |
+| 🪟 KIOSK Windows: felügyelővel (újraindítás teszt) | felügyelő + böngésző; a böngésző külön folyamat, a hibakereső a felügyelőhöz csatlakozik |
+| ⚙️ KIOSK Windows: admin felület (teszt adatmappával) | csak az admin beállítások |
+| 📦 KIOSK Windows: kiadási csomag (.zip) készítése | `windows-kiosk/dist/` |
+
+A futtató konfigurációk a `windows-kiosk/.kiosk-teszt` adatmappát használják
+(gitből kizárva), és `KIOSK_WINDOWED=1` miatt mindig **ablakban** futnak:
+nincs teljes képernyő és nincs billentyűzár, a mentett Kiosk mód beállítástól
+függetlenül. Build és teszt feladatként is elérhető: *Terminal → Run Task…*
+(`windows-kiosk: build`, `windows-kiosk: tesztek`).
+
+Parancssorból:
+
 ```powershell
 cd windows-kiosk
 dotnet test KioskWin.slnx                                    # tesztek
@@ -153,7 +219,8 @@ dotnet run --project src/KioskWin -- --no-watchdog           # futtatás felügy
 $env:KIOSK_HOME = "$env:TEMP\kiosk-teszt"                    # külön adatmappa teszthez
 ```
 
-Kapcsolók: `--no-watchdog` (csak a böngésző), `--admin` (csak a beállítások).
+Kapcsolók: `--no-watchdog` (csak a böngésző), `--admin` (csak a beállítások),
+`--self-update [--force]` (önfrissítés; csak `update.json` mellett csinál bármit).
 Teszteléshez kapcsold ki az adminban a **Kiosk mód**ot, így normál ablakban fut,
 és a Windows-gomb sem tiltott.
 
@@ -175,6 +242,7 @@ src/KioskWin/MainForm.cs       böngészőablak, felső sáv, szűrés, PIN-es f
 src/KioskWin/Allowlist.cs      allowlist.jq + validate_allowlist megfelelője
 src/KioskWin/DomainFilter.cs   domain-szintű allowlist (tinyproxy szabályai)
 src/KioskWin/GitHubSync.cs     letöltés a GitHub Contents API-ról
+src/KioskWin/SelfUpdate.cs     önfrissítés GitHub Release-ből (update.json)
 src/KioskWin/WebContent.cs     kezdőlap, dokumentumlista generálása
 src/KioskWin/web/              win.js (híd a helyi oldalak és az app között), blocked.html
 src/KioskWin/AdminForm.cs      helyi admin felület
@@ -184,4 +252,5 @@ src/KioskWin/KioskConfig.cs    config.json, DPAPI token, PIN-hash
 tests/KioskWin.Tests/          xUnit tesztek
 install.ps1, uninstall.ps1     telepítő / eltávolító
 tools/make-release.ps1         kiadási zip készítése
+tools/test.ps1                 tesztek (Run and Debug)
 ```

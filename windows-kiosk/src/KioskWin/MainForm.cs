@@ -13,6 +13,8 @@ internal static class ExitCodes
     public const int Restart = 2;
     /// <summary>A böngészőmotor összeomlott.</summary>
     public const int Crashed = 3;
+    /// <summary>Új programverzió települt: a folyamat kilép, a felügyelő az új exe-t indítja.</summary>
+    public const int Updated = 4;
 }
 
 /// <summary>
@@ -129,9 +131,11 @@ internal sealed class MainForm : Form
         return b;
     }
 
+    private bool KioskActive => _config.KioskMode && !AppInfo.ForceWindowed;
+
     private void ApplyWindowMode()
     {
-        if (_config.KioskMode)
+        if (KioskActive)
         {
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
@@ -465,6 +469,7 @@ internal sealed class MainForm : Form
 
     private void OnTick()
     {
+        if (CheckRestartRequest()) return;
         if (_bypassUntil is { } until)
         {
             var left = until - DateTime.Now;
@@ -539,6 +544,33 @@ internal sealed class MainForm : Form
     // --- admin ----------------------------------------------------------------
 
     private bool _adminOpen;
+    private bool _restartFlagBroken;
+
+    /// <summary>
+    /// Az önfrissítő (SYSTEM) a state\restart-requested fájllal jelzi, hogy új
+    /// verzió települt: a böngésző kilép, a felügyelő pedig már az új exe-t indítja.
+    /// Nyitott PIN-/admin ablak alatt vár.
+    /// </summary>
+    private bool CheckRestartRequest()
+    {
+        if (_restartFlagBroken || _adminOpen || OwnedForms.Length > 0 || !File.Exists(SelfUpdate.RestartFlag)) return false;
+        try
+        {
+            File.Delete(SelfUpdate.RestartFlag);
+        }
+        catch (Exception ex)
+        {
+            // Ha nem törölhető, ne induljon újra végtelen ciklusban.
+            _restartFlagBroken = true;
+            Log.Warn($"Az újraindítási jelzés nem törölhető: {ex.Message}");
+            return false;
+        }
+        Log.Info("Programfrissítés miatt újraindulás");
+        ExitCode = ExitCodes.Updated;
+        _allowClose = true;
+        Close();
+        return true;
+    }
 
     private void OpenAdmin()
     {
@@ -584,12 +616,12 @@ internal sealed class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         // Alt+F4 és társai: kiosk módban a felhasználó nem zárhatja be az ablakot.
-        if (!_allowClose && _config.KioskMode && e.CloseReason == CloseReason.UserClosing)
+        if (!_allowClose && KioskActive && e.CloseReason == CloseReason.UserClosing)
         {
             e.Cancel = true;
             return;
         }
-        if (!_allowClose && !_config.KioskMode && e.CloseReason == CloseReason.UserClosing)
+        if (!_allowClose && !KioskActive && e.CloseReason == CloseReason.UserClosing)
         {
             ExitCode = ExitCodes.Exit;
         }

@@ -1,0 +1,25 @@
+{
+  // KIOSK Windows kliens (windows-kiosk/) – build és teszt feladatok.
+  // Terminal → Run Task…, vagy a launch.json preLaunchTask-jai használják.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "windows-kiosk: build",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/windows-kiosk/KioskWin.slnx", "-c", "Debug", "-nologo", "-clp:NoSummary"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile",
+      "presentation": { "reveal": "silent", "clear": true }
+    },
+    {
+      "label": "windows-kiosk: tesztek",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/windows-kiosk/KioskWin.slnx", "-nologo"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$msCompile",
+      "presentation": { "reveal": "always", "clear": true }
+    }
+  ]
+}
