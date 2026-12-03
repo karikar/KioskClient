@@ -832,6 +832,11 @@ def validate_tv(tv, allowed_pages):
         return []
     if not isinstance(tv, dict):
         return ["A tv rész egy objektum legyen."]
+    screens = tv.get("screens", TV_PANELS)
+    if isinstance(screens, bool) or not isinstance(screens, int) or not 1 <= screens <= TV_PANELS:
+        return ["A TV képernyőinek száma 1 és %d közötti egész legyen." % TV_PANELS]
+    if not isinstance(tv.get("sound", False), bool):
+        return ["A TV hang beállítása igaz/hamis legyen."]
     panels = tv.get("panels", [])
     if not isinstance(panels, list):
         return ["A tv.panels egy lista legyen."]
@@ -839,7 +844,8 @@ def validate_tv(tv, allowed_pages):
         return ["A TV legfeljebb %d panelt tud megjeleníteni." % TV_PANELS]
     errors = []
     for index, item in enumerate(panels, 1):
-        if item is None:
+        # A nem látható (képernyőszámon túli) osztás mentéskor kiürül.
+        if item is None or index > screens:
             continue
         if not isinstance(item, dict):
             errors.append("A(z) %d. TV panel üres vagy {title, url} objektum legyen." % index)
@@ -865,16 +871,18 @@ def validate_tv(tv, allowed_pages):
 
 def normalize_tv(tv, allowed_pages):
     panels = []
-    source = tv.get("panels", []) if isinstance(tv, dict) else []
+    tv = tv if isinstance(tv, dict) else {}
+    screens = tv.get("screens", TV_PANELS)
+    source = tv.get("panels", [])
     for index in range(TV_PANELS):
-        item = source[index] if index < len(source) else None
+        item = source[index] if index < len(source) and index < screens else None
         url = str(item.get("url") or "").strip() if isinstance(item, dict) else ""
         if not url:
             panels.append(None)
             continue
         title = str(item.get("title") or "").strip() or allowed_pages.get(url_key(url), "")
         panels.append({"title": title or url, "url": url})
-    return {"panels": panels}
+    return {"screens": screens, "sound": tv.get("sound", False) is True, "panels": panels}
 
 
 def normalize_config(raw):

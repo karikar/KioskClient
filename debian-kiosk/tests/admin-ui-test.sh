@@ -276,6 +276,8 @@ check "TV: 2. osztás rejtett oldal" "$(jq -r '.tv.panels[1].url' "$SAVED")" "ht
 check "TV: hiányzó cím pótolva" "$(jq -r '.tv.panels[1].title' "$SAVED")" "OTR"
 check "TV: 3. osztás" "$(jq -r '.tv.panels[2].title' "$SAVED")" "Új oldal"
 check "TV: 4. osztás üres" "$(jq -r '.tv.panels[3]' "$SAVED")" "null"
+check "TV: alapból 4 képernyő" "$(jq -r '.tv.screens' "$SAVED")" "4"
+check "TV: alapból nincs hang" "$(jq -r '.tv.sound' "$SAVED")" "false"
 
 sed 's#"url": "https://v2.otr.hu/" },#"url": "https://tiltott.example.net/" },#' \
     "$TMP/save-tv.json" >"$TMP/save-tv-blocked.json"
@@ -292,6 +294,26 @@ sed 's#"tv": { "panels": \[#"tv": { "panels": [ null, null,#' \
 code="$(post_file /save "$TMP/save-tv-five.json")"
 check "TV: 5 panel 400" "$code" "400"
 check "TV: hibás mentés nem írt" "$(jq -r '.tv.panels[1].url' "$SAVED")" "https://v2.otr.hu/"
+
+# 2 képernyő + hang: a 3. osztás (látható volt) kiürül; a 2-n túli tiltott oldal nem akadályoz.
+sed -e 's#"tv": { "panels": \[#"tv": { "screens": 2, "sound": true, "panels": [#' \
+    -e 's#"url": "https://uj.example.org" }#"url": "https://tiltott.example.net/" }#' \
+    "$TMP/save-tv.json" >"$TMP/save-tv-two.json"
+code="$(post_file /save "$TMP/save-tv-two.json")"
+check "TV: 2 képernyő 200" "$code" "200"
+check "TV: 2 képernyő mentve" "$(jq -r '.tv.screens' "$SAVED")" "2"
+check "TV: hang mentve" "$(jq -r '.tv.sound' "$SAVED")" "true"
+check "TV: 2-n túli osztás üres" "$(jq -r '.tv.panels[2]' "$SAVED")" "null"
+check "TV: 2. osztás megmaradt" "$(jq -r '.tv.panels[1].url' "$SAVED")" "https://v2.otr.hu/"
+
+sed 's#"tv": { "panels": \[#"tv": { "screens": 5, "panels": [#' \
+    "$TMP/save-tv.json" >"$TMP/save-tv-screens.json"
+code="$(post_file /save "$TMP/save-tv-screens.json")"
+check "TV: 5 képernyő 400" "$code" "400"
+sed 's#"tv": { "panels": \[#"tv": { "sound": "igen", "panels": [#' \
+    "$TMP/save-tv.json" >"$TMP/save-tv-sound.json"
+code="$(post_file /save "$TMP/save-tv-sound.json")"
+check "TV: hibás hang érték 400" "$code" "400"
 
 echo "5) Kikapcsolás / újraindítás (teszt módban nem hajtja végre)"
 cat >"$TMP/power.json" <<'JSON'

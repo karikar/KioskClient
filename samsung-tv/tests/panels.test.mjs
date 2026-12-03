@@ -77,6 +77,23 @@ test('4-nél több panel: a többi elmarad', () => {
   assert.equal(tv.resolvePanels({ sites: config.sites, tv: { panels } }).length, 4);
 });
 
+test('képernyőszám: 1..4, alapból 4; csak ennyi panel', () => {
+  assert.equal(tv.screenCount({}), 4);
+  assert.equal(tv.screenCount({ tv: { screens: 2 } }), 2);
+  assert.equal(tv.screenCount({ tv: { screens: 9 } }), 4);
+  assert.equal(tv.screenCount({ tv: { screens: 0 } }), 1);
+  assert.equal(tv.screenCount({ tv: { screens: '3' } }), 4);
+  const p = tv.resolvePanels({ ...config, tv: { ...config.tv, screens: 3 } });
+  assert.equal(p.length, 3);
+  assert.equal(p[0].title, 'TippMix');
+});
+
+test('hang csak kifejezett true esetén', () => {
+  assert.equal(tv.soundEnabled({}), false);
+  assert.equal(tv.soundEnabled({ tv: { sound: 'igen' } }), false);
+  assert.equal(tv.soundEnabled({ tv: { sound: true } }), true);
+});
+
 test('frissítési idő 30..86400, alapból 300', () => {
   assert.equal(tv.refreshSeconds(config), 120);
   assert.equal(tv.refreshSeconds({}), 300);

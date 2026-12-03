@@ -231,6 +231,8 @@ Ebből a menücímek a domainből/útvonalból generálódnak
   "refresh_interval_seconds": 300,
   "resolution": "1366x768",
   "tv": {
+    "screens": 4,
+    "sound": false,
     "panels": [
       { "title": "TippMix", "url": "https://www.tippmix.hu/" },
       null,
@@ -277,8 +279,10 @@ Ebből a menücímek a domainből/útvonalból generálódnak
 - A `refresh_interval_seconds` mezőt a régi rendszerrel való kompatibilitás
   miatt megtartjuk; az ütemezést a `kiosk-sync.timer` adja (alapból 10 perc).
   A Samsung TV alkalmazás viszont ennyi másodpercenként olvassa újra a fájlt.
-- A `tv.panels` (opcionális) a **Samsung TV alkalmazás** négy osztása, sorban:
-  1 = bal felső, 2 = jobb felső, 3 = bal alsó, 4 = jobb alsó; `null` = üres.
+- A `tv` rész (opcionális) a **Samsung TV alkalmazás** beállítása: `screens`
+  (1–4 képernyő, alapból 4), `sound` (hang, alapból `false`) és `panels` (az
+  osztások sorban; 4 képernyőnél 1 = bal felső, 2 = jobb felső, 3 = bal alsó,
+  4 = jobb alsó; `null` = üres).
   Csak engedélyezett oldal választható (`sites` elem `allowed: false` nélkül,
   vagy `hidden_urls` elem); a kiosk maga ezt a részt nem használja.
   Részletek: [`../samsung-tv/README.md`](../samsung-tv/README.md).
@@ -639,9 +643,11 @@ domaineket, és vedd fel kézzel az Extra domainek közé.
 - **Extra domainek** – CDN/API domainek, amelyek nem jelennek meg a menüben;
 - **Rejtett URL-ek** – további engedélyezett, de nem látható címek;
 - az **Extra domainek** és **Rejtett URL-ek** sorai is sorszámozottak.
-- **Samsung TV – 4 osztás** – a TV alkalmazás 2×2-es képernyőjének
-  kicsinyített mása. Mind a négy osztásnál legördülő listából választható az
-  oldal az **Engedélyezve** pipás weboldalak (és a rejtett URL-ek) közül; a
+- **Samsung TV – osztott képernyő** – a **képernyők száma** (1 = teljes,
+  2 = egymás mellett, 3 = egy nagy + kettő kicsi, 4 = négy egyenlő rész) és a
+  **Hang engedélyezése** pipa (alapból kikapcsolva: a TV némítva fut). Alatta a
+  TV képernyőjének kicsinyített mása; minden osztásnál legördülő listából
+  választható az oldal az **Engedélyezve** pipás weboldalak (és a rejtett URL-ek) közül; a
   ◀ ▶ gombokkal az oldal a szomszédos osztással cserél helyet. Ha egy már
   kiválasztott oldalt utólag kitiltasz vagy törölsz, az osztás pirosan jelez,
   és a mentés addig nem engedi tovább. A választás a `tv.panels` mezőbe kerül;

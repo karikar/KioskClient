@@ -1,20 +1,21 @@
-# KIOSK TV – négyosztásos kijelző Samsung TV-re
+# KIOSK TV – osztott képernyős kijelző Samsung TV-re
 
 Tizen web alkalmazás Samsung Smart TV-re (fejlesztve és méretezve a
 **UE32T5302AKXXH** típushoz: 2020-as modell, Tizen 5.5, Full HD). A képernyőt
-**4 egyenlő részre** osztja, és mindegyikben egy weboldalt mutat:
+**1–4 részre** osztja, és mindegyikben egy weboldalt mutat:
 
 ```
-┌──────────────┬──────────────┐
-│ 1 bal felső  │ 2 jobb felső │
-├──────────────┼──────────────┤
-│ 3 bal alsó   │ 4 jobb alsó  │
-└──────────────┴──────────────┘
+1 képernyő      2 képernyő        3 képernyő        4 képernyő
+┌──────────┐    ┌─────┬─────┐     ┌─────┬─────┐     ┌─────┬─────┐
+│          │    │     │     │     │     │  2  │     │  1  │  2  │
+│    1     │    │  1  │  2  │     │  1  ├─────┤     ├─────┼─────┤
+│          │    │     │     │     │     │  3  │     │  3  │  4  │
+└──────────┘    └─────┴─────┘     └─────┴─────┘     └─────┴─────┘
 ```
 
-A négy oldalt és a sorrendjüket a **KIOSK admin felületén** választod ki
-(„Samsung TV – 4 osztás” kártya), a meglévő **engedélyezett** weboldalak
-közül. A választás a GitHubon tárolt `allowlist.json` `tv.panels` mezőjébe
+A képernyők számát, az oldalakat és a sorrendjüket a **KIOSK admin
+felületén** választod ki („Samsung TV – osztott képernyő” kártya), a meglévő
+**engedélyezett** weboldalak közül. Ugyanott kapcsolható be a hang is. A választás a GitHubon tárolt `allowlist.json` `tv.panels` mezőjébe
 kerül, a TV pedig onnan olvassa.
 
 ```
@@ -27,6 +28,8 @@ kerül, a TV pedig onnan olvassa.
 
 ```json
 "tv": {
+  "screens": 4,
+  "sound": false,
   "panels": [
     { "title": "TippMix", "url": "https://www.tippmix.hu/" },
     null,
@@ -36,8 +39,14 @@ kerül, a TV pedig onnan olvassa.
 }
 ```
 
-- A tömb sorrendje az osztás: 1. elem = bal felső … 4. elem = jobb alsó.
-  `null` = üres osztás.
+- `screens`: a képernyők száma, 1–4 (alapból 4). A számon túli osztások
+  mentéskor kiürülnek.
+- `sound`: hang (alapból `false`). Ilyenkor a TV **némítva** fut, amíg az app
+  előtérben van; kilépéskor vagy háttérbe kerüléskor a korábbi hangállapot
+  visszaáll. A beágyazott oldalak hangjához az app nem fér hozzá, ezért a TV
+  rendszerszintű némítását használja. A távirányító némító gombjával kézzel
+  bármikor visszakapcsolható.
+- A `panels` sorrendje az osztás (lásd az ábrát). `null` = üres osztás.
 - Csak engedélyezett oldal választható: a `sites` olyan eleme, amelynél nincs
   `"allowed": false`, vagy egy `hidden_urls` elem. Ezt az admin felület, a
   mentést végző szerver **és** a TV app is ellenőrzi; tiltott oldalt a TV nem
@@ -58,6 +67,15 @@ erre a célra (ne a kiosk írásjogú tokenjét használd):
    (alapból `karikar/kiosk`)
 3. Permissions → Repository → **Contents: Read-only**
 4. A lejáratot érdemes hosszúra állítani, és a lejárat előtt cserélni.
+
+**Beírás nélkül (ajánlott):** mentsd a tokent a `samsung-tv/github-read.token`
+fájlba (egyetlen sor; a `*.token` szabály miatt a git kizárja). A
+telepítő szkript (`tools/deploy.mjs`, a Run and Debug konfigurációk) a TV-re
+vagy emulátorra telepítéskor beépíti a csomagba, így a TV-n nem kell
+beírni. Másik forrás: `--token-file <fájl>` vagy a `KIOSK_TV_TOKEN`
+környezeti változó. A „csak csomag” módba nem kerül token. A tokenes
+`.wgt` (`samsung-tv/.buildResult/`) ne kerüljön senkihez. Ha a TV-n
+a beállításokban kézzel is megadtál egy tokent, az az erősebb.
 
 A token a TV saját tárolójában (localStorage) marad, a repóba nem kerül.
 Mivel a TV-n tárolódik, csak olvasási jogot adj neki, és csak erre az egy
@@ -91,6 +109,24 @@ az is jó, ha a DUID benne van.
 
 ### 3. Csomagolás és telepítés
 
+**VS Code – Run and Debug (ajánlott):** a [`.vscode/launch.json`](../.vscode/launch.json)
+konfigurációi a [`tools/deploy.mjs`](tools/deploy.mjs) szkriptet hívják
+(csomagolás → aláírás → csatlakozás → telepítés → indítás):
+
+| Konfiguráció | Mire |
+|---|---|
+| 📺 KIOSK TV: telepítés a TV-re | bekéri a TV IP-címét |
+| 🧪 KIOSK TV: teszt az emulátoron | Tizen Studio TV emulátor (szükség esetén elindítja) |
+| 🧪 KIOSK TV: előnézet Chrome-ban | böngészős előnézet 1920×1080-ban |
+| 🧪 KIOSK TV: panel-logika teszt | Node unit teszt |
+| 📦 KIOSK TV: csak csomag (.wgt) készítése | `samsung-tv/.buildResult/KioskTv.wgt` |
+
+A Samsung TV **emulátor is Samsung tanúsítványt kér**: a profil distributor
+tanúsítványában az emulátor DUID-jának is benne kell lennie (az emulátoré:
+`sdb -s emulator-26101 shell 0 getduid`). A `.wgt` fájl neve nem tartalmazhat
+szóközt, mert a TV oldali telepítő akkor azonnal hibával leáll – a szkript
+ezért `KioskTv.wgt` néven készíti.
+
 **VS Code + Tizen bővítmény:** nyisd meg a `samsung-tv` mappát →
 parancspaletta → *Tizen: Build Signed Package* (a fenti profillal), majd
 *Tizen: Run on TV* / *Install on TV*.
@@ -101,7 +137,8 @@ parancspaletta → *Tizen: Build Signed Package* (a fenti profillal), majd
 sdb connect 192.168.1.50                       # a TV IP-címe
 sdb devices                                    # a TV eszközneve, pl. UE32T5302
 tizen package -t wgt -s <tanusitvany-profil> -- samsung-tv
-tizen install -n "KIOSK TV.wgt" -t <eszkoznev> -- samsung-tv
+mv "samsung-tv/KIOSK TV.wgt" samsung-tv/KioskTv.wgt   # szóköz nélkül!
+tizen install -n KioskTv.wgt -t <eszkoznev> -- samsung-tv
 tizen run -p KioskTvApp.KioskTv -t <eszkoznev>
 ```
 
@@ -130,10 +167,19 @@ máshol él az allowlist, csomagolás előtt ott is átírhatod őket. A tokent 
 
 | Gomb | Funkció |
 |---|---|
+| **◀ ▶ ▲ ▼** | kurzor mozgatása (nyomva tartva gyorsul); a kurzor alatti osztás kék keretet kap |
+| **OK** | a kurzor alatti osztás teljes képernyőre; újra OK = vissza a felosztáshoz |
+| **Vissza** | nagyításból vissza a felosztáshoz; a beállításokból kilépés; a fő képernyőn kilépés az appból |
 | **Piros (A)** | beállítások (repó, token) |
 | **Zöld (B)** | azonnali frissítés: lista újraolvasása, minden osztás újratöltése |
-| **▲ ▼** | a beállításokban mezőváltás |
-| **Vissza** | beállításokból kilépés; a fő képernyőn kilépés az appból |
+| **▲ ▼** (beállításokban) | mezőváltás |
+
+**Egér:** a távirányítós kurzor csak kijelöl és nagyít; a weboldalakon
+**belül kattintani** csak valódi, a TV-re dugott **USB- vagy Bluetooth-egérrel**
+lehet (a böngésző biztonsági szabályai nem engedik, hogy az app más oldalakba
+kattintson). Egérrel a linkek, gombok és a görgetés is működnek. Szöveget
+beírni az oldalakba nem lehet: az app fél másodpercen belül visszaveszi a
+fókuszt, hogy a távirányító gombjai (főleg a Vissza) mindig hozzá érkezzenek.
 
 Az app futás közben kikapcsolja a TV képernyővédőjét.
 

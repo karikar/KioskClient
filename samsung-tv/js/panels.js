@@ -3,6 +3,10 @@
 //
 // A séma (az admin felület írja):
 //   "tv": {
+//     "screens": 4,        // 1..4 képernyő (alapból 4); elrendezés:
+//                          //   1 = teljes, 2 = bal | jobb,
+//                          //   3 = bal (nagy) | jobb felső / jobb alsó, 4 = 2x2
+//     "sound": false,      // hang (alapból nincs: a TV némítva fut)
 //     "panels": [                                   // 4 elem, a sorrend = osztás
 //       { "title": "TippMix", "url": "https://www.tippmix.hu/" },   // 1: bal felső
 //       null,                                                     // 2: jobb felső (üres)
@@ -54,15 +58,31 @@
     return map;
   }
 
-  // Mindig PANEL_COUNT elemű tömb; elemenként:
+  function tvPart(config) {
+    return config && config.tv && typeof config.tv === 'object' ? config.tv : {};
+  }
+
+  // A képernyők száma: 1..PANEL_COUNT, alapból PANEL_COUNT.
+  function screenCount(config) {
+    var value = tvPart(config).screens;
+    if (typeof value !== 'number' || Math.floor(value) !== value) return PANEL_COUNT;
+    return Math.max(1, Math.min(PANEL_COUNT, value));
+  }
+
+  // Hang: csak kifejezett "sound": true esetén.
+  function soundEnabled(config) {
+    return tvPart(config).sound === true;
+  }
+
+  // screenCount() elemű tömb; elemenként:
   //   { slot, state: 'ok'|'empty'|'blocked', title, url }
   function resolvePanels(config) {
     var allowed = allowedSites(config);
-    var tv = config && config.tv && typeof config.tv === 'object' ? config.tv : {};
-    var raw = Array.isArray(tv.panels) ? tv.panels : [];
+    var raw = Array.isArray(tvPart(config).panels) ? tvPart(config).panels : [];
+    var count = screenCount(config);
     var result = [];
     var i;
-    for (i = 0; i < PANEL_COUNT; i += 1) {
+    for (i = 0; i < count; i += 1) {
       var item = raw[i];
       var url = item && typeof item === 'object' ? str(item.url) : str(item);
       var title = item && typeof item === 'object' ? str(item.title) : '';
@@ -90,6 +110,8 @@
     urlKey: urlKey,
     allowedSites: allowedSites,
     resolvePanels: resolvePanels,
+    screenCount: screenCount,
+    soundEnabled: soundEnabled,
     refreshSeconds: refreshSeconds
   };
 

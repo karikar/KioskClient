@@ -9,7 +9,15 @@
   <script src="$WEBAPIS/webapis/webapis.js"></script>
 </head>
 <body>
-  <div class="grid" id="grid"></div>
+  <!-- A távirányító gombjai ide érkeznek; a beágyazott oldalak nem vihetik el a fókuszt. -->
+  <div class="focus-sink" id="focus-sink" tabindex="-1"></div>
+  <div class="grid layout-4" id="grid"></div>
+
+  <!-- Távirányítóval mozgatott kurzor (az egérkattintást nem takarja el). -->
+  <div class="cursor" id="cursor" aria-hidden="true">
+    <svg width="40" height="40" viewBox="0 0 24 24"><path d="M4 2l15 11.5-6.6.9 3.9 7.2-2.7 1.4-3.8-7.3L4 20z"
+      fill="#fff" stroke="#0b1220" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  </div>
 
   <div class="status" id="status" role="status" hidden></div>
 
@@ -29,8 +37,9 @@
         <button type="submit">Mentés</button>
         <button type="button" id="set-cancel">Mégse</button>
       </div>
-      <p class="hint">Távirányító: ▲▼ mező váltása · Vissza = bezárás ·
-        piros gomb = beállítások · zöld gomb = azonnali frissítés</p>
+      <p class="hint">Itt: ▲▼ mező váltása · Vissza = bezárás.<br>
+        Fő képernyő: nyilak = kurzor · OK = osztás nagyítása / vissza ·
+        piros = beállítások · zöld = azonnali frissítés</p>
     </form>
   </div>
 

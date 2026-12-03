@@ -25,6 +25,46 @@ html, body {
   background: #0b1220;
 }
 
+/* Elrendezések: 1 = teljes, 2 = bal | jobb, 3 = bal nagy + jobb kettő, 4 = 2x2 */
+.grid.layout-1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.grid.layout-2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+.grid.layout-3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.grid.layout-3 .panel:nth-child(1) { grid-row: 1 / span 2; }
+.grid.layout-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.panel-off { display: none; }
+.focus-sink { position: absolute; width: 1px; height: 1px; overflow: hidden; outline: none; }
+
+/* Egy osztás teljes képernyőre nagyítva (OK gomb) */
+.grid.zoomed .panel { display: none; }
+.grid.zoomed .panel.panel-zoomed {
+  display: block;
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+}
+
+/* A kurzor alatti osztás kiemelése */
+.panel-hover::after {
+  content: "";
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  border: 6px solid #8ab4ff;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cursor {
+  position: absolute;
+  top: 0; left: 0;
+  width: 40px; height: 40px;
+  margin: -4px 0 0 -6px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .3s;
+  z-index: 50;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6));
+}
+.cursor.visible { opacity: 1; }
+
 .panel-frame {
   position: absolute;
   top: 0; left: 0;

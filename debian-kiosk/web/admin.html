@@ -197,6 +197,21 @@
     background: var(--card);
     border: 1px solid var(--border);
   }
+  .tv-grid.layout-1 { grid-template-columns: 1fr; }
+  .tv-grid.layout-3 .tv-slot:first-child { grid-row: 1 / span 2; }
+  .tv-slot[hidden] { display: none; }
+  .tv-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-top: 12px; }
+  .tv-options select {
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+  }
+  .tv-sound { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; }
+  .tv-sound input { width: 20px; height: 20px; }
   .tv-slot.invalid { border-color: var(--danger); background: var(--danger-bg); }
   .tv-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .tv-slot-label { font-weight: 700; font-size: 14px; }
@@ -631,13 +646,28 @@
 
     <section class="card" id="tv">
       <div class="card-head">
-        <h2>Samsung TV – 4 osztás</h2>
+        <h2>Samsung TV – osztott képernyő</h2>
       </div>
-      <p class="hint">A TV alkalmazás a képernyőt négy egyenlő részre osztja. Mindegyik
+      <p class="hint">A TV alkalmazás a képernyőt 1–4 részre osztja. Mindegyik
         osztásba az <strong>engedélyezett</strong> weboldalak közül választhatsz; a
         ◀ ▶ gombokkal az oldal áthelyezhető a szomszédos osztásba. A TV a mentés után
         legkésőbb a <em>Frissítés (másodperc)</em> idő múlva veszi át a változást.</p>
-      <div class="tv-grid" id="tv-grid"></div>
+      <div class="tv-options">
+        <label class="field">
+          <span>Képernyők száma</span>
+          <select id="tv-screens">
+            <option value="1">1 – teljes képernyő</option>
+            <option value="2">2 – egymás mellett</option>
+            <option value="3">3 – egy nagy + kettő kicsi</option>
+            <option value="4">4 – négy egyenlő rész</option>
+          </select>
+        </label>
+        <label class="tv-sound">
+          <input type="checkbox" id="tv-sound">
+          <span>Hang engedélyezése (alapból a TV némítva fut, amíg az app előtérben van)</span>
+        </label>
+      </div>
+      <div class="tv-grid layout-4" id="tv-grid"></div>
     </section>
 
     <section class="card" id="docs">
@@ -763,9 +793,17 @@
   var docsProcess = $('docs-process');
   var docsRefresh = $('docs-refresh');
   var docsStatus = $('docs-status');
-  var TV_SLOTS = ['bal felső', 'jobb felső', 'bal alsó', 'jobb alsó'];
+  // Osztásnevek képernyőszám szerint (a TV app elrendezésével egyezően).
+  var TV_LAYOUTS = {
+    1: ['teljes képernyő'],
+    2: ['bal', 'jobb'],
+    3: ['bal (nagy)', 'jobb felső', 'jobb alsó'],
+    4: ['bal felső', 'jobb felső', 'bal alsó', 'jobb alsó']
+  };
+  var TV_SLOTS = TV_LAYOUTS[4];
   var tvPanels = [null, null, null, null];
   var tvSelects = [];
+  var tvScreens = 4;
 
   function setStatus(text, kind) {
     statusEl.hidden = !text;
@@ -1014,15 +1052,18 @@
       var num = document.createElement('span');
       num.className = 'tv-slot-num';
       num.textContent = String(index + 1);
+      var nameText = document.createElement('span');
+      nameText.className = 'tv-slot-name';
+      nameText.textContent = label;
       name.appendChild(num);
-      name.appendChild(document.createTextNode(label));
+      name.appendChild(nameText);
 
       var move = document.createElement('span');
       move.className = 'tv-move';
       [-1, 1].forEach(function (step) {
         var button = document.createElement('button');
         button.type = 'button';
-        button.className = 'secondary';
+        button.className = 'secondary ' + (step < 0 ? 'tv-prev' : 'tv-next');
         button.textContent = step < 0 ? '◀' : '▶';
         button.title = step < 0 ? 'Csere az előző osztással' : 'Csere a következő osztással';
         button.setAttribute('aria-label', 'A(z) ' + (index + 1) + '. osztás cseréje a(z) ' +
@@ -1065,6 +1106,16 @@
 
   function renderTv() {
     if (!tvSelects.length) return;
+    $('tv-grid').className = 'tv-grid layout-' + tvScreens;
+    tvSelects.forEach(function (select, index) {
+      var slot = select.parentNode;
+      var label = TV_LAYOUTS[tvScreens][index] || '';
+      slot.hidden = index >= tvScreens;
+      slot.querySelector('.tv-slot-name').textContent = label;
+      select.setAttribute('aria-label', (index + 1) + '. osztás (' + label + ')');
+      slot.querySelector('.tv-prev').disabled = index === 0;
+      slot.querySelector('.tv-next').disabled = index >= tvScreens - 1;
+    });
     var options = tvOptions();
     var byKey = {};
     options.forEach(function (o) { byKey[o.key] = o; });
@@ -1109,7 +1160,7 @@
   function tvError() {
     var allowed = {};
     tvOptions().forEach(function (o) { allowed[o.key] = true; });
-    for (var i = 0; i < tvPanels.length; i += 1) {
+    for (var i = 0; i < tvScreens; i += 1) {
       var panel = tvPanels[i];
       if (panel && panel.url && !allowed[pageKey(panel.url)]) {
         return 'A(z) ' + (i + 1) + '. TV osztás oldala nem engedélyezett: ' +
@@ -1155,6 +1206,10 @@
       if (!item || typeof item !== 'object' || !item.url) return null;
       return { title: String(item.title || ''), url: String(item.url) };
     });
+    var screens = config.tv ? Number(config.tv.screens) : 4;
+    tvScreens = screens >= 1 && screens <= 4 && Math.floor(screens) === screens ? screens : 4;
+    $('tv-screens').value = String(tvScreens);
+    $('tv-sound').checked = !!(config.tv && config.tv.sound === true);
     $('start_url').value = config.start_url || '';
     $('sites').textContent = '';
     $('extra').textContent = '';
@@ -1331,8 +1386,12 @@
       refresh_interval_seconds: Number($('refresh').value),
       resolution: $('resolution').value.trim(),
       tv: {
-        panels: tvPanels.map(function (panel) {
-          return panel && panel.url ? { title: panel.title || panel.url, url: panel.url } : null;
+        screens: tvScreens,
+        sound: $('tv-sound').checked,
+        // A képernyőszámon túli osztások üresen mentődnek.
+        panels: tvPanels.map(function (panel, index) {
+          return index < tvScreens && panel && panel.url
+            ? { title: panel.title || panel.url, url: panel.url } : null;
         })
       }
     };
@@ -1945,6 +2004,10 @@
   $('add-hidden').addEventListener('click', function () { addRow('hidden', '', 'https://pelda.hu/').focus(); });
   $('save').addEventListener('click', save);
   buildTv();
+  $('tv-screens').addEventListener('change', function () {
+    tvScreens = Number($('tv-screens').value) || 4;
+    renderTv();
+  });
   ['sites', 'hidden'].forEach(function (id) {
     $(id).addEventListener('change', renderTv);
   });

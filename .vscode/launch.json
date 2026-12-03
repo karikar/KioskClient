@@ -1,0 +1,68 @@
+{
+  // KIOSK TV (Samsung Tizen) – Run and Debug konfigurációk.
+  // A telepítést a samsung-tv/tools/deploy.mjs végzi (Tizen Studio CLI: C:\tizen-studio).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "📺 KIOSK TV: telepítés a TV-re",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/samsung-tv/tools/deploy.mjs",
+      "args": ["--target", "tv", "--ip", "${input:tvIp}", "--profile", "KarInfoTV"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "🧪 KIOSK TV: teszt az emulátoron",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/samsung-tv/tools/deploy.mjs",
+      // A Samsung TV emulátor is Samsung tanúsítványt kér; a KarInfoTV profil
+      // ennek az emulátornak a DUID-jára (XTCJYJZXZBZVK) szól.
+      "args": ["--target", "emulator", "--vm", "${input:emulatorVm}", "--profile", "KarInfoTV"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "🧪 KIOSK TV: előnézet Chrome-ban (1920×1080)",
+      "type": "chrome",
+      "request": "launch",
+      "file": "${workspaceFolder}/samsung-tv/index.html",
+      "runtimeArgs": ["--window-size=1920,1080"],
+      "webRoot": "${workspaceFolder}/samsung-tv"
+    },
+    {
+      "name": "🧪 KIOSK TV: panel-logika teszt (Node)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/samsung-tv/tests/panels.test.mjs",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "📦 KIOSK TV: csak csomag (.wgt) készítése",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/samsung-tv/tools/deploy.mjs",
+      "args": ["--target", "none", "--profile", "KarInfoTV"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "tvIp",
+      "type": "promptString",
+      "description": "A Samsung TV IP-címe (Beállítások → Általános → Hálózat → Hálózati állapot)",
+      "default": "192.168.10."
+    },
+    {
+      "id": "emulatorVm",
+      "type": "pickString",
+      "description": "Melyik TV emulátoron teszteljünk?",
+      // A karinfo-tv lemezképe 2026-12-03-án sérült (nem bootol); újralétrehozás után ismét használható.
+      "options": ["T-samsung-10.0-x86_64", "karinfo-tv"],
+      "default": "T-samsung-10.0-x86_64"
+    }
+  ]
+}
