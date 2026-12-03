@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Az oldal nem érhető el</title>
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+<style>
+  .blocked-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .blocked-card {
+    max-width: 640px; padding: 28px 32px; text-align: center;
+    background: var(--panel, #fff); border: 1px solid var(--border, #c7d4e6);
+    border-radius: 14px; box-shadow: var(--shadow);
+  }
+  .blocked-card h1 { margin: 0 0 12px; font-size: 26px; }
+  .blocked-card p { margin: 8px 0; line-height: 1.5; color: var(--muted, #3f4f6b); }
+  .blocked-url { word-break: break-all; font-family: Consolas, monospace; font-size: 14px; }
+  .blocked-actions { display: flex; gap: 12px; justify-content: center; margin-top: 20px; flex-wrap: wrap; }
+  .blocked-actions .pin-unlock { min-height: 48px; padding: 10px 20px; font-size: 17px; }
+</style>
+</head>
+<body class="page-home">
+<div class="unlock-toast" id="unlock-toast" role="status" hidden></div>
+<main class="blocked-wrap">
+  <div class="blocked-card">
+    <h1>Ez az oldal nem érhető el</h1>
+    <p>A kioskon csak az <strong>engedélyezett oldalak</strong> nyithatók meg.</p>
+    <p class="blocked-url" id="blocked-url"></p>
+    <p>Ha úgy gondolod, hogy ez tévedés, kérj segítséget a bolt munkatársaitól.</p>
+    <div class="blocked-actions">
+      <a class="back" href="start.html">&#8592; Kezdőlap</a>
+      <button class="pin-unlock" type="button" id="blocked-pin" data-kiosk-action="unlock">Megnyitás PIN-nel</button>
+    </div>
+  </div>
+</main>
+<script>
+  (function () {
+    var target = new URLSearchParams(location.search).get('url') || '';
+    if (!/^https?:\/\//i.test(target)) target = '';
+    document.getElementById('blocked-url').textContent = target;
+    var btn = document.getElementById('blocked-pin');
+    if (target) btn.setAttribute('data-target', target);
+  })();
+</script>
+<script src="win.js"></script>
+</body>
+</html>

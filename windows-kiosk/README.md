@@ -1,0 +1,187 @@
+# KIOSK Windowsra – böngésző-kiosk WebView2-vel
+
+A [Debian kiosk](../debian-kiosk/README.md) Windowsos változata: egyetlen,
+teljes képernyős böngészőablak (Microsoft Edge WebView2), amely **ugyanazt a
+GitHubon tárolt `allowlist.json`-t** használja, mint a Debian kioskok és a
+Samsung TV. A kezdőlap, a dokumentumlista és a téma is ugyanaz.
+
+![Kezdőlap](../debian-kiosk/docs/kezdolap.png)
+
+---
+
+## Mit tud
+
+| Debian kiosk | Windows megfelelő |
+|---|---|
+| cage + Firefox ESR, végtelen ciklus | `KioskClient.exe` felügyelő folyamat: a böngészőt bezárás/összeomlás után újraindítja |
+| `kiosk-sync.sh` 10 percenként | beépített szinkron (alapból 10 perc), hibánál a korábbi lista marad |
+| tinyproxy allowlist (domain szint) | WebView2 kérésszűrés, ugyanazokkal a szabályokkal (`example.com` = apex + aldomainek, `*.example.com` = csak aldomainek) |
+| kezdőlap csempékkel, óra, névnap | ugyanaz a `style.css`, `clock.js`, `theme.js` |
+| Vissza / Előre / ⌂ Kezdőlap + könyvjelzők | felső sáv: Vissza, Előre, Kezdőlap, **Engedélyezett oldalak ▾**, Frissítés |
+| PIN-es szabad böngészés (15 perc) + lakat | ugyanígy; a felső sávban visszaszámláló és **Lezárás** gomb |
+| látható, de tiltott oldal (`allowed: false`) | csempe **PIN** jelvénnyel, kattintásra PIN-ablak |
+| Ctrl+Alt+A admin (PIN) | Ctrl+Alt+A → PIN → helyi beállítások (lásd lent) |
+| Helyi dokumentumok | `C:\ProgramData\KioskClient\docs`: PDF, kép, videó, hang a beépített nézőben |
+| nincs menü, címsor, jobb klikk, fejlesztői eszköz | ugyanígy; új ablak helyett ugyanabban a nézetben nyílik; letöltés tiltva |
+
+Mindkét allowlist-séma (örökölt és `sites`) működik, a `hidden_urls`,
+`extra_domains`, `allowed: false` mezőkkel együtt. A normalizálás a
+`debian-kiosk/lib/allowlist.jq` pontos C# megfelelője, ugyanazokkal a
+tesztesetekkel.
+
+---
+
+## Követelmények
+
+- Windows 10 (1809+) vagy Windows 11, 64 bit
+- **Microsoft Edge WebView2 Runtime** – Windows 11-en gyárilag megvan;
+  Windows 10-en: <https://go.microsoft.com/fwlink/p/?LinkId=2124703>
+- .NET **nem** kell (a kiadott csomag önálló)
+
+---
+
+## Telepítés
+
+1. Töltsd le a [Releases](../../../releases) oldalról a
+   `KioskClient-windows-<verzió>.zip`-et, és csomagold ki.
+2. Rendszergazdai PowerShellben:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1 -KioskUser kiosk
+   ```
+
+   - `-KioskUser kiosk`: csak a `kiosk` felhasználó bejelentkezésekor indul
+     (ajánlott; elhagyva minden felhasználónál indul);
+   - `-NoAutostart`: nincs automatikus indítás, csak Start menüből.
+
+3. Első induláskor a beállító ablak kéri:
+   - GitHub **tulajdonos / repó / ág / fájl** (alapból
+     `karikar` / `kiosk` / `main` / `allowlist.json`);
+   - **token** (privát repóhoz): fine-grained PAT, csak erre a repóra,
+     `Contents: Read-only` – ugyanaz a fajta, mint a Debian kiosk olvasási tokenje;
+   - **admin PIN** (4–8 számjegy).
+
+   A **Szinkron most** gombbal azonnal kipróbálható a beállítás.
+
+Frissítés: az új csomagból ugyanígy futtasd az `install.ps1`-et; a beállítások
+megmaradnak.
+
+Eltávolítás: `.\uninstall.ps1` (az adatokkal együtt: `.\uninstall.ps1 -Purge`).
+
+### Hol mi van
+
+| Hely | Tartalom |
+|---|---|
+| `C:\Program Files\KioskClient\` | a program |
+| `C:\ProgramData\KioskClient\config.json` | beállítások; a token DPAPI-val titkosítva, a PIN sózott PBKDF2-hash |
+| `C:\ProgramData\KioskClient\state\allowlist.json` | a legutóbbi érvényes (normalizált) lista |
+| `C:\ProgramData\KioskClient\docs\` | helyi dokumentumok |
+| `C:\ProgramData\KioskClient\logs\kiosk.log` | napló |
+| `%LOCALAPPDATA%\KioskClient\WebView2\` | böngészőprofil (sütik, téma), felhasználónként |
+
+---
+
+## Admin felület (Ctrl+Alt+A)
+
+PIN után:
+
+- megjelenített név, szinkron gyakorisága, PIN-es feloldás hossza;
+- **Kiosk mód** ki/be (teljes képernyő, mindig felül, rendszerbillentyűk
+  tiltása) – kikapcsolva normál ablakban fut, teszteléshez;
+- **Csak az engedélyezett domainek** – kikapcsolva nincs szűrés;
+- GitHub forrás és token, PIN csere;
+- **Szinkron most**, állapot (utolsó szinkron, betöltött oldalak száma);
+- **Kilépés a kioskból**, **Windows újraindítása**, **Leállítás**.
+
+Az admin a Start menü **KIOSK admin** parancsikonjával (`KioskClient.exe
+--admin`) is megnyitható, a kiosk futása nélkül.
+
+> Az allowlist *tartalmát* (oldalak, extra domainek, rejtett URL-ek, TV
+> panelek) továbbra is a Debian kiosk admin felülete vagy közvetlenül a
+> GitHub szerkeszti; a Windows-kliens ezt csak olvassa.
+
+---
+
+## Kiosk zár – mire képes és mire nem
+
+A program kiosk módban:
+
+- keret nélküli, teljes képernyős, mindig felül lévő ablak;
+- elnyeli a **Windows-gombot**, **Alt+Tab**, **Alt+Esc**, **Ctrl+Esc**,
+  **Ctrl+Shift+Esc**, **Alt+F4** billentyűket;
+- bezárás/összeomlás után 2 mp-en belül újraindul (sűrű hibánál 30 mp);
+- csak az admin **Kilépés** gombja állítja le.
+
+A **Ctrl+Alt+Del** képernyőt egy alkalmazás nem tilthatja le. Éles üzemben
+ezért ajánlott:
+
+1. **Külön, korlátozott (nem rendszergazda) helyi fiók** a kiosknak, automatikus
+   bejelentkezéssel (`netplwiz`, vagy a Sysinternals *Autologon*).
+2. Csoportházirend (`gpedit.msc`) → Felhasználó konfigurációja → Felügyeleti
+   sablonok → Rendszer → **Ctrl+Alt+Del beállítások**: a Feladatkezelő, a
+   Zárolás, a Jelszócsere és a Kijelentkezés eltávolítása.
+3. Erősebb zárhoz (Windows 10/11 Pro, Enterprise, Education):
+   **Shell Launcher** (az Intéző helyett a `KioskClient.exe` a héj) vagy
+   **Hozzárendelt hozzáférés** (*Assigned Access*, több alkalmazásos kiosk).
+4. Energiagazdálkodás: alvás és képernyő kikapcsolása → *Soha*.
+
+---
+
+## Hálózati szűrés – korlátok
+
+A szűrés a WebView2-ben történik, nem rendszerszintű proxyval:
+
+- a lapnavigációt, az iframe-eket és a kéréseket (kép, script, CSS, XHR,
+  fetch) **domain szinten** szűri – mint a Debian proxy, útvonalra nem;
+- a nem engedélyezett címre navigálva magyar „Ez az oldal nem érhető el”
+  oldal jön, rajta **Megnyitás PIN-nel** gombbal;
+- a **WebSocket** kapcsolatokat a WebView2 kérésszűrője nem látja; ha ez
+  számít, a Windows tűzfal vagy egy hálózati proxy is kell;
+- ha egy oldal képe/fontja nem tölt be, a CDN domaint vedd fel az
+  `extra_domains` közé (ugyanúgy, mint a Debian kiosknál).
+
+Nincs `X-Frame-Options` gond: a kiosk teljes lapként nyitja meg az oldalakat.
+
+---
+
+## Fejlesztés
+
+```powershell
+cd windows-kiosk
+dotnet test KioskWin.slnx                                    # tesztek
+dotnet run --project src/KioskWin -- --no-watchdog           # futtatás felügyelő nélkül
+$env:KIOSK_HOME = "$env:TEMP\kiosk-teszt"                    # külön adatmappa teszthez
+```
+
+Kapcsolók: `--no-watchdog` (csak a böngésző), `--admin` (csak a beállítások).
+Teszteléshez kapcsold ki az adminban a **Kiosk mód**ot, így normál ablakban fut,
+és a Windows-gomb sem tiltott.
+
+Kiadási csomag:
+
+```powershell
+pwsh tools/make-release.ps1 -OutDir dist
+```
+
+A verzió a közös `debian-kiosk/VERSION`. Egy `vX.Y.Z` tag feltöltésekor a
+`.github/workflows/release.yml` a Debian csomag mellé a Windows zip-et
+(`KioskClient-windows-X.Y.Z.zip` + `.sha256`) is a Release-hez csatolja.
+
+### Fájlok
+
+```
+src/KioskWin/Program.cs        felügyelő (újraindítás) + belépési pont
+src/KioskWin/MainForm.cs       böngészőablak, felső sáv, szűrés, PIN-es feloldás
+src/KioskWin/Allowlist.cs      allowlist.jq + validate_allowlist megfelelője
+src/KioskWin/DomainFilter.cs   domain-szintű allowlist (tinyproxy szabályai)
+src/KioskWin/GitHubSync.cs     letöltés a GitHub Contents API-ról
+src/KioskWin/WebContent.cs     kezdőlap, dokumentumlista generálása
+src/KioskWin/web/              win.js (híd a helyi oldalak és az app között), blocked.html
+src/KioskWin/AdminForm.cs      helyi admin felület
+src/KioskWin/PinDialog.cs      PIN-kérő számbillentyűzettel
+src/KioskWin/KeyboardLock.cs   rendszerbillentyűk tiltása kiosk módban
+src/KioskWin/KioskConfig.cs    config.json, DPAPI token, PIN-hash
+tests/KioskWin.Tests/          xUnit tesztek
+install.ps1, uninstall.ps1     telepítő / eltávolító
+tools/make-release.ps1         kiadási zip készítése
+```

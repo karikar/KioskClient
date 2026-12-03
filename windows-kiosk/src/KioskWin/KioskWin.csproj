@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>KioskClient</AssemblyName>
+    <RootNamespace>KioskWin</RootNamespace>
+    <Product>KIOSK</Product>
+    <Company>KioskClient</Company>
+    <Description>KIOSK böngésző Windowsra (WebView2)</Description>
+    <!-- Egyetlen verziószám a teljes projektben: debian-kiosk/VERSION -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../debian-kiosk/VERSION').Trim())</Version>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <SatelliteResourceLanguages>hu;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <!-- A kezdőlap stílusa, órája és témaváltója ugyanaz, mint a Debian kioskon. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../../debian-kiosk/web/style.css" LogicalName="web/style.css" />
+    <EmbeddedResource Include="../../../debian-kiosk/web/clock.js" LogicalName="web/clock.js" />
+    <EmbeddedResource Include="../../../debian-kiosk/web/theme.js" LogicalName="web/theme.js" />
+    <EmbeddedResource Include="web/*" LogicalName="web/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="KioskWin.Tests" />
+  </ItemGroup>
+
+</Project>

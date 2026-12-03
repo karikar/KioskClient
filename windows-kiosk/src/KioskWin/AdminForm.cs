@@ -1,0 +1,307 @@
+using System.Diagnostics;
+
+namespace KioskWin;
+
+internal enum AdminResult
+{
+    None,
+    Saved,
+    ExitKiosk,
+}
+
+/// <summary>
+/// Helyi admin felület (Ctrl+Alt+A, PIN után): GitHub forrás és token, PIN,
+/// időzítések, kiosk mód, azonnali szinkron, kilépés, újraindítás/leállítás.
+/// Az allowlist tartalmát továbbra is a GitHubon (vagy a Debian kiosk admin
+/// felületén) kell szerkeszteni.
+/// </summary>
+internal sealed class AdminForm : Form
+{
+    private readonly KioskConfig _config;
+    private readonly Func<KioskConfig, Task<SyncResult>> _syncNow;
+
+    private readonly TextBox _siteName = new();
+    private readonly TextBox _owner = new();
+    private readonly TextBox _repo = new();
+    private readonly TextBox _ref = new();
+    private readonly TextBox _path = new();
+    private readonly TextBox _token = new() { UseSystemPasswordChar = true, PlaceholderText = "változatlan" };
+    private readonly CheckBox _clearToken = new() { Text = "Token törlése (nyilvános repó)", AutoSize = true };
+    private readonly NumericUpDown _syncMinutes = new() { Minimum = 1, Maximum = 1440 };
+    private readonly NumericUpDown _bypassMinutes = new() { Minimum = 1, Maximum = 240 };
+    private readonly CheckBox _kioskMode = new() { Text = "Kiosk mód (teljes képernyő, rendszerbillentyűk tiltása)", AutoSize = true };
+    private readonly CheckBox _enforce = new() { Text = "Csak az engedélyezett domainek érhetők el", AutoSize = true };
+    private readonly TextBox _pin1 = new() { UseSystemPasswordChar = true, MaxLength = 8, PlaceholderText = "változatlan" };
+    private readonly TextBox _pin2 = new() { UseSystemPasswordChar = true, MaxLength = 8 };
+    private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(640, 0) };
+
+    public AdminResult Result { get; private set; } = AdminResult.None;
+    public KioskConfig UpdatedConfig { get; private set; }
+
+    public AdminForm(KioskConfig config, Func<KioskConfig, Task<SyncResult>> syncNow, bool firstRun)
+    {
+        _config = config;
+        _syncNow = syncNow;
+        UpdatedConfig = config;
+
+        Text = $"KIOSK admin – verzió {AppInfo.Version}";
+        StartPosition = FormStartPosition.CenterScreen;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = MinimizeBox = false;
+        TopMost = true;
+        ShowInTaskbar = false;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Font = new Font("Segoe UI", 11f);
+        BackColor = Color.White;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(16);
+
+        var grid = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 420));
+
+        void Section(string title)
+        {
+            var l = new Label
+            {
+                Text = title,
+                AutoSize = true,
+                Font = new Font(Font, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x0b, 0x57, 0xd0),
+                Margin = new Padding(0, 14, 0, 4),
+            };
+            grid.Controls.Add(l);
+            grid.SetColumnSpan(l, 2);
+        }
+
+        void Row(string label, Control control)
+        {
+            grid.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 6) });
+            control.Dock = DockStyle.Fill;
+            grid.Controls.Add(control);
+        }
+
+        void Full(Control control)
+        {
+            grid.Controls.Add(control);
+            grid.SetColumnSpan(control, 2);
+        }
+
+        if (firstRun)
+        {
+            Full(new Label
+            {
+                Text = "Első indítás: add meg az allowlist helyét a GitHubon és egy admin PIN-t.",
+                AutoSize = true,
+                MaximumSize = new Size(640, 0),
+            });
+        }
+
+        Section("Kiosk");
+        Row("Megjelenített név", _siteName);
+        Row("Szinkron (perc)", _syncMinutes);
+        Row("PIN-es feloldás (perc)", _bypassMinutes);
+        Full(_kioskMode);
+        Full(_enforce);
+
+        Section("GitHub allowlist");
+        Row("Tulajdonos", _owner);
+        Row("Repó", _repo);
+        Row("Ág (branch)", _ref);
+        Row("Fájl", _path);
+        Row("Token (Contents: Read-only)", _token);
+        Full(_clearToken);
+
+        Section("Admin PIN (4–8 számjegy)");
+        Row("Új PIN", _pin1);
+        Row("Új PIN még egyszer", _pin2);
+
+        Section("Állapot");
+        Full(_status);
+
+        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0), WrapContents = true };
+        Button Btn(string text, EventHandler onClick, bool primary = false)
+        {
+            var b = new Button
+            {
+                Text = text,
+                AutoSize = true,
+                MinimumSize = new Size(0, 40),
+                Padding = new Padding(8, 2, 8, 2),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = primary ? Color.FromArgb(0x0b, 0x57, 0xd0) : Color.FromArgb(0xf4, 0xf7, 0xfb),
+                ForeColor = primary ? Color.White : Color.Black,
+            };
+            b.Click += onClick;
+            buttons.Controls.Add(b);
+            return b;
+        }
+
+        var save = Btn("Mentés", (_, _) => Save(), primary: true);
+        Btn("Szinkron most", async (_, _) => await SyncNow());
+        Btn("Mégse", (_, _) => Close());
+        Btn("Kilépés a kioskból", (_, _) => ExitKiosk());
+        Btn("Windows újraindítása", (_, _) => Power(restart: true));
+        Btn("Leállítás", (_, _) => Power(restart: false));
+        Full(buttons);
+
+        Controls.Add(grid);
+        AcceptButton = save;
+
+        LoadValues();
+        UpdateStatus(null);
+    }
+
+    private void LoadValues()
+    {
+        _siteName.Text = _config.SiteName;
+        _owner.Text = _config.GitHubOwner;
+        _repo.Text = _config.GitHubRepo;
+        _ref.Text = _config.GitHubRef;
+        _path.Text = _config.GitHubPath;
+        _syncMinutes.Value = Math.Clamp(_config.SyncMinutes, 1, 1440);
+        _bypassMinutes.Value = Math.Clamp(_config.BypassMinutes, 1, 240);
+        _kioskMode.Checked = _config.KioskMode;
+        _enforce.Checked = _config.EnforceAllowlist;
+        if (!_config.HasPin) _pin1.PlaceholderText = "kötelező";
+    }
+
+    private void UpdateStatus(string? extra)
+    {
+        var last = GitHubSync.LoadLast();
+        var cached = GitHubSync.LoadCached();
+        var lines = new List<string>
+        {
+            $"Token: {(_config.HasToken ? "beállítva" : "nincs")} · PIN: {(_config.HasPin ? "beállítva" : "NINCS")}",
+            cached != null
+                ? $"Betöltött lista: {cached.SiteCount} oldal, {cached.Domains.Count} domain"
+                : "Betöltött lista: nincs (még nem sikerült szinkronizálni)",
+            last != null
+                ? $"Utolsó szinkron: {last.Time:yyyy-MM-dd HH:mm:ss} – {(last.Ok ? "OK" : "HIBA")}: {last.Message}"
+                : "Utolsó szinkron: –",
+            $"Adatmappa: {Paths.Root}",
+            $"Dokumentumok: {Paths.DocsDir}",
+        };
+        if (extra != null) lines.Add(extra);
+        _status.Text = string.Join(Environment.NewLine, lines);
+    }
+
+    private KioskConfig? BuildConfig()
+    {
+        var c = _config.Clone();
+        c.SiteName = _siteName.Text.Trim();
+        c.GitHubOwner = _owner.Text.Trim();
+        c.GitHubRepo = _repo.Text.Trim();
+        c.GitHubRef = _ref.Text.Trim();
+        c.GitHubPath = _path.Text.Trim();
+        c.SyncMinutes = (int)_syncMinutes.Value;
+        c.BypassMinutes = (int)_bypassMinutes.Value;
+        c.KioskMode = _kioskMode.Checked;
+        c.EnforceAllowlist = _enforce.Checked;
+
+        if (c.GitHubOwner.Length == 0 || c.GitHubRepo.Length == 0)
+        {
+            Warn("A tulajdonos és a repó megadása kötelező.");
+            return null;
+        }
+
+        if (_clearToken.Checked) c.SetToken(null);
+        else if (_token.Text.Trim().Length > 0) c.SetToken(_token.Text);
+
+        if (_pin1.Text.Length > 0 || _pin2.Text.Length > 0)
+        {
+            if (_pin1.Text != _pin2.Text)
+            {
+                Warn("A két PIN nem egyezik.");
+                return null;
+            }
+            if (!KioskConfig.IsValidPinFormat(_pin1.Text))
+            {
+                Warn("A PIN 4–8 számjegy legyen.");
+                return null;
+            }
+            c.SetPin(_pin1.Text);
+        }
+        else if (!c.HasPin)
+        {
+            Warn("Admin PIN megadása kötelező.");
+            return null;
+        }
+        return c;
+    }
+
+    private void Save()
+    {
+        var c = BuildConfig();
+        if (c == null) return;
+        try
+        {
+            c.Save();
+        }
+        catch (Exception ex)
+        {
+            Warn($"A beállítás nem menthető ({Paths.ConfigFile}): {ex.Message}");
+            return;
+        }
+        Log.Info("Admin: beállítások mentve");
+        UpdatedConfig = c;
+        Result = AdminResult.Saved;
+        Close();
+    }
+
+    private async Task SyncNow()
+    {
+        var c = BuildConfig();
+        if (c == null) return;
+        UseWaitCursor = true;
+        Enabled = false;
+        try
+        {
+            var r = await _syncNow(c);
+            UpdateStatus(r.Ok ? $"Szinkron most: OK – {r.Message}" : $"Szinkron most: HIBA – {r.Message}");
+        }
+        finally
+        {
+            Enabled = true;
+            UseWaitCursor = false;
+        }
+    }
+
+    private void ExitKiosk()
+    {
+        if (MessageBox.Show(this, "Biztosan kilépsz a kioskból? Újra a Start menüből vagy kijelentkezés/belépés után indul.",
+                "Kilépés", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        {
+            return;
+        }
+        Log.Info("Admin: kilépés a kioskból");
+        Result = AdminResult.ExitKiosk;
+        Close();
+    }
+
+    private void Power(bool restart)
+    {
+        var what = restart ? "újraindítod" : "leállítod";
+        if (MessageBox.Show(this, $"Biztosan {what} a gépet?", "Windows", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        {
+            return;
+        }
+        Log.Info(restart ? "Admin: újraindítás" : "Admin: leállítás");
+        try
+        {
+            Process.Start(new ProcessStartInfo("shutdown.exe", restart ? "/r /t 0" : "/s /t 0")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+            });
+        }
+        catch (Exception ex)
+        {
+            Warn($"Nem sikerült: {ex.Message}");
+        }
+    }
+
+    private void Warn(string text) =>
+        MessageBox.Show(this, text, "KIOSK admin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+}

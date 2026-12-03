@@ -49,3 +49,30 @@ jobs:
             --title "Kiosk $TAG" \
             --generate-notes \
             --verify-tag
+
+  # Windows kliens (windows-kiosk/): önálló x64 zip a Debian csomag mellé.
+  windows:
+    needs: release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows-kiosk
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Tesztek
+        run: dotnet test KioskWin.slnx -c Release
+
+      - name: Csomag készítése
+        run: ./tools/make-release.ps1 -OutDir "$env:GITHUB_WORKSPACE/dist" -Tag "${{ github.ref_name }}"
+
+      - name: Feltöltés a Release-hez
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$env:TAG" (Get-ChildItem "$env:GITHUB_WORKSPACE/dist/*.zip*").FullName --clobber
