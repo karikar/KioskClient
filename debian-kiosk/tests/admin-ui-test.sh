@@ -183,6 +183,7 @@ check "mentett rejtett objektum" "$(jq -r '.hidden_urls[0].title' "$SAVED")" "Re
 check "mentett rejtett string" "$(jq -r '.hidden_urls[1]' "$SAVED")" "https://raw.example.org/"
 check "mentett refresh" "$(jq -r '.refresh_interval_seconds' "$SAVED")" "600"
 check "mentett resolution" "$(jq -r '.resolution' "$SAVED")" "1920x1080"
+check "tv rész nélkül nem kerül tv a fájlba" "$(jq -r 'has("tv")' "$SAVED")" "false"
 
 echo "3b) Visszaolvasás a mentés után"
 code="$(post_file /config "$TMP/auth-ok.json")"
@@ -244,6 +245,53 @@ cat >"$TMP/save-conflict.json" <<'JSON'
 JSON
 code="$(post_file /save "$TMP/save-conflict.json")"
 check "domain-ütközés 400" "$code" "400"
+
+echo "4c) Samsung TV - 4 osztás"
+cat >"$TMP/save-tv.json" <<'JSON'
+{
+  "pin": "1234",
+  "config": {
+    "start_url": "https://uj.example.org/",
+    "sites": [
+      { "title": "Új oldal", "url": "https://uj.example.org/" },
+      { "title": "Tiltott", "url": "https://tiltott.example.net/", "allowed": false }
+    ],
+    "extra_domains": [],
+    "hidden_urls": [{ "title": "OTR", "url": "https://v2.otr.hu/" }],
+    "refresh_interval_seconds": 300,
+    "resolution": "",
+    "tv": { "panels": [
+      null,
+      { "title": "", "url": "https://v2.otr.hu/" },
+      { "title": "Új oldal", "url": "https://uj.example.org" }
+    ] }
+  }
+}
+JSON
+code="$(post_file /save "$TMP/save-tv.json")"
+check "TV mentés 200" "$code" "200"
+check "TV: mindig 4 panel" "$(jq -r '.tv.panels | length' "$SAVED")" "4"
+check "TV: 1. osztás üres" "$(jq -r '.tv.panels[0]' "$SAVED")" "null"
+check "TV: 2. osztás rejtett oldal" "$(jq -r '.tv.panels[1].url' "$SAVED")" "https://v2.otr.hu/"
+check "TV: hiányzó cím pótolva" "$(jq -r '.tv.panels[1].title' "$SAVED")" "OTR"
+check "TV: 3. osztás" "$(jq -r '.tv.panels[2].title' "$SAVED")" "Új oldal"
+check "TV: 4. osztás üres" "$(jq -r '.tv.panels[3]' "$SAVED")" "null"
+
+sed 's#"url": "https://v2.otr.hu/" },#"url": "https://tiltott.example.net/" },#' \
+    "$TMP/save-tv.json" >"$TMP/save-tv-blocked.json"
+code="$(post_file /save "$TMP/save-tv-blocked.json")"
+check "TV: tiltott oldal 400" "$code" "400"
+
+sed 's#"url": "https://v2.otr.hu/" },#"url": "https://idegen.example.com/" },#' \
+    "$TMP/save-tv.json" >"$TMP/save-tv-foreign.json"
+code="$(post_file /save "$TMP/save-tv-foreign.json")"
+check "TV: listán kívüli oldal 400" "$code" "400"
+
+sed 's#"tv": { "panels": \[#"tv": { "panels": [ null, null,#' \
+    "$TMP/save-tv.json" >"$TMP/save-tv-five.json"
+code="$(post_file /save "$TMP/save-tv-five.json")"
+check "TV: 5 panel 400" "$code" "400"
+check "TV: hibás mentés nem írt" "$(jq -r '.tv.panels[1].url' "$SAVED")" "https://v2.otr.hu/"
 
 echo "5) Kikapcsolás / újraindítás (teszt módban nem hajtja végre)"
 cat >"$TMP/power.json" <<'JSON'

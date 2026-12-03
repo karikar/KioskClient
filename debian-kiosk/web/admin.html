@@ -178,6 +178,54 @@
   input:focus { outline: 3px solid rgba(11, 87, 208, .3); outline-offset: 1px; border-color: var(--link); }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 
+  /* Samsung TV 2x2 osztás: a képernyő kicsinyített mása */
+  .tv-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px;
+    border-radius: 12px;
+    background: #0e1a2f;
+  }
+  .tv-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    border-radius: 9px;
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+  .tv-slot.invalid { border-color: var(--danger); background: var(--danger-bg); }
+  .tv-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tv-slot-label { font-weight: 700; font-size: 14px; }
+  .tv-slot-num {
+    display: inline-block;
+    min-width: 26px;
+    margin-right: 6px;
+    padding: 2px 0;
+    border-radius: 13px;
+    background: var(--link);
+    color: #fff;
+    text-align: center;
+  }
+  .tv-move { display: inline-flex; gap: 6px; }
+  .tv-move button { min-width: 40px; min-height: 34px; padding: 0 8px; }
+  .tv-move button:disabled { visibility: hidden; }
+  .tv-slot select {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+  }
+  .tv-slot-url { font-size: 13px; color: var(--muted); word-break: break-all; min-height: 18px; }
+  @media (max-width: 640px) { .tv-grid { grid-template-columns: 1fr; } }
+
   .table-wrap { overflow-x: auto; margin-top: 10px; }
   table { width: 100%; border-collapse: collapse; min-width: 980px; }
   th, td { padding: 8px 8px; text-align: left; vertical-align: middle; }
@@ -581,6 +629,17 @@
       <div class="rows" id="hidden"></div>
     </section>
 
+    <section class="card" id="tv">
+      <div class="card-head">
+        <h2>Samsung TV – 4 osztás</h2>
+      </div>
+      <p class="hint">A TV alkalmazás a képernyőt négy egyenlő részre osztja. Mindegyik
+        osztásba az <strong>engedélyezett</strong> weboldalak közül választhatsz; a
+        ◀ ▶ gombokkal az oldal áthelyezhető a szomszédos osztásba. A TV a mentés után
+        legkésőbb a <em>Frissítés (másodperc)</em> idő múlva veszi át a változást.</p>
+      <div class="tv-grid" id="tv-grid"></div>
+    </section>
+
     <section class="card" id="docs">
       <div class="card-head">
         <h2>Helyi dokumentumok</h2>
@@ -704,6 +763,9 @@
   var docsProcess = $('docs-process');
   var docsRefresh = $('docs-refresh');
   var docsStatus = $('docs-status');
+  var TV_SLOTS = ['bal felső', 'jobb felső', 'bal alsó', 'jobb alsó'];
+  var tvPanels = [null, null, null, null];
+  var tvSelects = [];
 
   function setStatus(text, kind) {
     statusEl.hidden = !text;
@@ -736,6 +798,7 @@
       var num = tr.querySelector('.site-num');
       if (num) num.textContent = String(index + 1);
     });
+    renderTv();
   }
 
   function endDrag() {
@@ -908,6 +971,152 @@
       var num = row.querySelector('.row-num');
       if (num) num.textContent = String(index + 1);
     });
+    renderTv();
+  }
+
+  // ---------------------------------------------------------- Samsung TV 2x2
+  function pageKey(value) {
+    return String(value || '').trim().toLowerCase().replace(/\/+$/, '');
+  }
+
+  // Az engedélyezett weboldalak (a táblázat aktuális állapotából): ezekből
+  // választható a TV panel. Ugyanaz a szabály, mint a szerveren.
+  function tvOptions() {
+    var list = [];
+    var seen = {};
+    function push(title, url) {
+      if (!/^https?:\/\/[^\s\/?#]+/i.test(url)) return;
+      var key = pageKey(url);
+      if (seen[key]) return;
+      seen[key] = true;
+      list.push({ key: key, title: title || url, url: url });
+    }
+    Array.prototype.forEach.call($('sites').querySelectorAll('tr'), function (tr) {
+      if (!tr.querySelector('.site-allowed').checked) return;
+      push(tr.querySelector('.site-title').value.trim(), tr.querySelector('.site-url').value.trim());
+    });
+    Array.prototype.forEach.call($('hidden').querySelectorAll('input'), function (input) {
+      push('', input.value.trim());
+    });
+    return list;
+  }
+
+  function buildTv() {
+    var grid = $('tv-grid');
+    TV_SLOTS.forEach(function (label, index) {
+      var slot = document.createElement('div');
+      slot.className = 'tv-slot';
+
+      var head = document.createElement('div');
+      head.className = 'tv-slot-head';
+      var name = document.createElement('span');
+      name.className = 'tv-slot-label';
+      var num = document.createElement('span');
+      num.className = 'tv-slot-num';
+      num.textContent = String(index + 1);
+      name.appendChild(num);
+      name.appendChild(document.createTextNode(label));
+
+      var move = document.createElement('span');
+      move.className = 'tv-move';
+      [-1, 1].forEach(function (step) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'secondary';
+        button.textContent = step < 0 ? '◀' : '▶';
+        button.title = step < 0 ? 'Csere az előző osztással' : 'Csere a következő osztással';
+        button.setAttribute('aria-label', 'A(z) ' + (index + 1) + '. osztás cseréje a(z) ' +
+          (index + 1 + step) + '. osztással');
+        button.disabled = (index + step) < 0 || (index + step) >= TV_SLOTS.length;
+        button.addEventListener('click', function () {
+          var other = index + step;
+          var tmp = tvPanels[index];
+          tvPanels[index] = tvPanels[other];
+          tvPanels[other] = tmp;
+          renderTv();
+          tvSelects[other].focus();
+        });
+        move.appendChild(button);
+      });
+
+      head.appendChild(name);
+      head.appendChild(move);
+
+      var select = document.createElement('select');
+      select.setAttribute('aria-label', (index + 1) + '. osztás (' + label + ')');
+      select.addEventListener('change', function () {
+        var option = select.options[select.selectedIndex];
+        tvPanels[index] = select.value
+          ? { title: option ? option.getAttribute('data-title') || select.value : select.value, url: select.value }
+          : null;
+        renderTv();
+      });
+
+      var url = document.createElement('div');
+      url.className = 'tv-slot-url';
+
+      slot.appendChild(head);
+      slot.appendChild(select);
+      slot.appendChild(url);
+      grid.appendChild(slot);
+      tvSelects.push(select);
+    });
+  }
+
+  function renderTv() {
+    if (!tvSelects.length) return;
+    var options = tvOptions();
+    var byKey = {};
+    options.forEach(function (o) { byKey[o.key] = o; });
+    tvSelects.forEach(function (select, index) {
+      var slot = select.parentNode;
+      var current = tvPanels[index];
+      select.textContent = '';
+      var empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = '— üres —';
+      select.appendChild(empty);
+      options.forEach(function (o) {
+        var option = document.createElement('option');
+        option.value = o.url;
+        option.textContent = o.title;
+        option.setAttribute('data-title', o.title);
+        select.appendChild(option);
+      });
+      var invalid = false;
+      if (current && current.url) {
+        var match = byKey[pageKey(current.url)];
+        if (match) {
+          tvPanels[index] = { title: match.title, url: match.url };
+          select.value = match.url;
+        } else {
+          invalid = true;
+          var bad = document.createElement('option');
+          bad.value = current.url;
+          bad.textContent = '⚠ ' + (current.title || current.url) + ' (nem engedélyezett)';
+          bad.setAttribute('data-title', current.title || current.url);
+          select.appendChild(bad);
+          select.value = current.url;
+        }
+      } else {
+        select.value = '';
+      }
+      slot.classList.toggle('invalid', invalid);
+      slot.querySelector('.tv-slot-url').textContent = tvPanels[index] ? tvPanels[index].url : '';
+    });
+  }
+
+  function tvError() {
+    var allowed = {};
+    tvOptions().forEach(function (o) { allowed[o.key] = true; });
+    for (var i = 0; i < tvPanels.length; i += 1) {
+      var panel = tvPanels[i];
+      if (panel && panel.url && !allowed[pageKey(panel.url)]) {
+        return 'A(z) ' + (i + 1) + '. TV osztás oldala nem engedélyezett: ' +
+          (panel.title || panel.url) + '. Válassz másikat, vagy pipáld be az Engedélyezve oszlopban.';
+      }
+    }
+    return '';
   }
 
   function addRow(containerId, value, placeholder) {
@@ -940,6 +1149,12 @@
 
   function fillConfig(config) {
     config = config || {};
+    var tvRaw = config.tv && Array.isArray(config.tv.panels) ? config.tv.panels : [];
+    tvPanels = [0, 1, 2, 3].map(function (i) {
+      var item = tvRaw[i];
+      if (!item || typeof item !== 'object' || !item.url) return null;
+      return { title: String(item.title || ''), url: String(item.url) };
+    });
     $('start_url').value = config.start_url || '';
     $('sites').textContent = '';
     $('extra').textContent = '';
@@ -972,6 +1187,7 @@
     $('refresh').value = String(config.refresh_interval_seconds || 300);
     originalResolution = config.resolution || '';
     $('resolution').value = originalResolution;
+    renderTv();
   }
 
   // Telepített programverzió és az önfrissítő utolsó állapota.
@@ -1113,7 +1329,12 @@
       extra_domains: extra,
       hidden_urls: hidden,
       refresh_interval_seconds: Number($('refresh').value),
-      resolution: $('resolution').value.trim()
+      resolution: $('resolution').value.trim(),
+      tv: {
+        panels: tvPanels.map(function (panel) {
+          return panel && panel.url ? { title: panel.title || panel.url, url: panel.url } : null;
+        })
+      }
     };
   }
 
@@ -1665,6 +1886,11 @@
       setStatus(duplicate, 'err');
       return;
     }
+    var tvProblem = tvError();
+    if (tvProblem) {
+      setStatus(tvProblem, 'err');
+      return;
+    }
     saveButton.disabled = true;
     setStatus('Mentés folyamatban…', '');
     api('/save', { config: config }).then(function (data) {
@@ -1718,6 +1944,10 @@
   $('add-extra').addEventListener('click', function () { addRow('extra', '', 'cdn.pelda.hu').focus(); });
   $('add-hidden').addEventListener('click', function () { addRow('hidden', '', 'https://pelda.hu/').focus(); });
   $('save').addEventListener('click', save);
+  buildTv();
+  ['sites', 'hidden'].forEach(function (id) {
+    $(id).addEventListener('change', renderTv);
+  });
   if (docsInboxRefresh) docsInboxRefresh.addEventListener('click', loadInbox);
   if (docsProcess) docsProcess.addEventListener('click', processInbox);
   if (docsRefresh) docsRefresh.addEventListener('click', loadDocs);

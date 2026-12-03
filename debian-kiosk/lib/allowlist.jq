@@ -28,6 +28,9 @@
 #   { "title": "...", "url": "..." } objektum) a proxy allowlistjára
 #   felkerülnek, de a kezdőlapon és a könyvjelzők között NEM jelennek meg.
 #
+#   A "tv" rész (a Samsung TV app 4 osztása, lásd samsung-tv/README.md) a
+#   kiosk számára közömbös; ez a normalizáló figyelmen kívül hagyja.
+#
 # Kimenet: stabil, normalizált szerkezet, ezt fogyasztja a renderelő.
 # ---------------------------------------------------------------------------
 

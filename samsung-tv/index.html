@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, initial-scale=1">
+  <title>KIOSK TV</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Samsung TV API (képernyővédő tiltása); böngészőben nem töltődik be. -->
+  <script src="$WEBAPIS/webapis/webapis.js"></script>
+</head>
+<body>
+  <div class="grid" id="grid"></div>
+
+  <div class="status" id="status" role="status" hidden></div>
+
+  <div class="settings" id="settings" hidden>
+    <form class="settings-card" id="settings-form" autocomplete="off">
+      <h1>KIOSK TV – beállítások</h1>
+      <p class="hint">Az allowlist.json helye a GitHubon. A tokenhez elég egy
+        csak olvasási jogú (Contents: Read-only), erre az egy repóra szóló token.
+        Nyilvános repóhoz üresen hagyható.</p>
+      <label><span>Tulajdonos</span><input id="set-owner" type="text" spellcheck="false"></label>
+      <label><span>Repó</span><input id="set-repo" type="text" spellcheck="false"></label>
+      <label><span>Ág (branch)</span><input id="set-ref" type="text" spellcheck="false"></label>
+      <label><span>Fájl</span><input id="set-path" type="text" spellcheck="false"></label>
+      <label><span>Token</span><input id="set-token" type="password" spellcheck="false"></label>
+      <p class="msg" id="settings-msg" role="alert"></p>
+      <div class="actions">
+        <button type="submit">Mentés</button>
+        <button type="button" id="set-cancel">Mégse</button>
+      </div>
+      <p class="hint">Távirányító: ▲▼ mező váltása · Vissza = bezárás ·
+        piros gomb = beállítások · zöld gomb = azonnali frissítés</p>
+    </form>
+  </div>
+
+  <script src="js/settings.js"></script>
+  <script src="js/panels.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

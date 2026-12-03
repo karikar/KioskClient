@@ -10,3 +10,10 @@ Token_kiosk.txt
 /dist/
 /debian-kiosk.tar.gz
 .tmp-*
+
+# Samsung TV (Tizen) build kimenet és aláírás
+/samsung-tv/*.wgt
+/samsung-tv/.buildResult/
+/samsung-tv/.sign/
+/samsung-tv/Debug/
+/samsung-tv/Release/

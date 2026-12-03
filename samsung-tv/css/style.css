@@ -1,0 +1,129 @@
+/* KIOSK TV - 2x2 osztás, 1920x1080 (Samsung UE32T5302, Full HD) */
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #eaf1fb;
+  font-family: "SamsungOne", "Samsung Sans", Arial, sans-serif;
+}
+
+.grid {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 2px;
+  background: #1d2b44;
+}
+
+.panel {
+  position: relative;
+  overflow: hidden;
+  background: #0b1220;
+}
+
+.panel-frame {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.panel-frame[hidden] { display: none; }
+
+/* A frame mögötti felirat: üres / tiltott panelen, illetve betöltés közben látszik. */
+.panel-info {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 24px;
+}
+.panel-num {
+  width: 72px;
+  height: 72px;
+  line-height: 72px;
+  border-radius: 50%;
+  background: #1d2b44;
+  font-size: 40px;
+  font-weight: 700;
+}
+.panel-title { font-size: 34px; font-weight: 700; }
+.panel-note { font-size: 24px; color: #a9b8cf; }
+.panel-blocked .panel-note { color: #ffb4ab; }
+
+.status {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  max-width: 900px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(42, 21, 20, .92);
+  color: #ffb4ab;
+  font-size: 20px;
+}
+.status[hidden] { display: none; }
+
+/* ------------------------------------------------------------ beállítások */
+.settings {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .85);
+}
+.settings[hidden] { display: none; }
+.settings-card {
+  width: 980px;
+  padding: 36px 44px;
+  border-radius: 18px;
+  background: #131e32;
+  border: 1px solid #2b3a55;
+}
+.settings-card h1 { margin: 0 0 8px; font-size: 40px; }
+.settings-card .hint { color: #a9b8cf; font-size: 22px; margin: 8px 0 18px; }
+.settings-card label {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  align-items: center;
+  gap: 16px;
+  margin: 10px 0;
+  font-size: 26px;
+}
+.settings-card input {
+  height: 56px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 2px solid #52688a;
+  background: #0f1a2c;
+  color: #eaf1fb;
+  font-size: 26px;
+}
+.settings-card input:focus,
+.settings-card button:focus {
+  outline: 4px solid #8ab4ff;
+  outline-offset: 2px;
+}
+.settings-card .msg { min-height: 30px; color: #ffb4ab; font-size: 22px; }
+.settings-card .actions { display: flex; gap: 16px; }
+.settings-card button {
+  min-width: 200px;
+  height: 60px;
+  border: 0;
+  border-radius: 10px;
+  background: #8ab4ff;
+  color: #0b1220;
+  font-size: 26px;
+  font-weight: 700;
+}
+.settings-card button[type="button"] { background: #2b3a55; color: #eaf1fb; }

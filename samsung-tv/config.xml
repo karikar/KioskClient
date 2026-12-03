@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  KIOSK TV - Samsung Tizen TV web alkalmazás (UE32T5302AKXXH: 2020-as modell, Tizen 5.5).
+  A verziót a ../debian-kiosk/VERSION-nel érdemes együtt léptetni.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://kiosk.local/kiosktv" version="1.5.0" viewmodes="maximized">
+    <tizen:application id="KioskTvApp.KioskTv" package="KioskTvApp" required_version="5.5"/>
+    <tizen:profile name="tv-samsung"/>
+    <name>KIOSK TV</name>
+    <description>Négyosztásos kijelző: a KIOSK allowlist.json-ban kiválasztott 4 weboldal.</description>
+    <content src="index.html"/>
+    <icon src="icon.png"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+
+    <!-- Bármely engedélyezett weboldal betölthető a panelekben; a GitHub API-t is ez engedi. -->
+    <access origin="*" subdomains="true"/>
+    <tizen:allow-navigation>*</tizen:allow-navigation>
+
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+
+    <tizen:setting screen-orientation="landscape" context-menu="disable"
+                   background-support="disable" encryption="disable"
+                   install-location="auto" hwkey-event="enable"/>
+</widget>

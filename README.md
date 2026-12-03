@@ -5,6 +5,10 @@ KIOSK rendszer Boltoknak – Xorg nélküli, Debian alapú böngésző-kiosk
 automatikus programfrissítéssel.
 
 - Dokumentáció, telepítés: [debian-kiosk/README.md](debian-kiosk/README.md)
+- Samsung TV négyosztásos kijelző (Tizen web app, pl. UE32T5302AKXXH):
+  [samsung-tv/README.md](samsung-tv/README.md) – a 4 oldalt és a sorrendjüket
+  a KIOSK admin felületén lehet kiválasztani, a TV a GitHubon lévő
+  `allowlist.json`-ból olvassa.
 - Telepítés: `sudo bash debian-kiosk/install.sh`
 - Új verzió kiadása: `debian-kiosk/VERSION` átírása, majd `git tag vX.Y.Z`
   és `git push origin main vX.Y.Z` – a kioskok óránként figyelik a

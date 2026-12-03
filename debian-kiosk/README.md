@@ -229,7 +229,15 @@ Ebből a menücímek a domainből/útvonalból generálódnak
   "extra_domains": ["cdn.example.com"],
   "hidden_urls": ["https://api.example.org/hook"],
   "refresh_interval_seconds": 300,
-  "resolution": "1366x768"
+  "resolution": "1366x768",
+  "tv": {
+    "panels": [
+      { "title": "TippMix", "url": "https://www.tippmix.hu/" },
+      null,
+      { "title": "Szerencsejáték", "url": "https://www.szerencsejatek.hu/" },
+      null
+    ]
+  }
 }
 ```
 
@@ -268,6 +276,12 @@ Ebből a menücímek a domainből/útvonalból generálódnak
   `tippmix.hu` ugyanazt jelenti, az aldomainek pedig öröklődnek.
 - A `refresh_interval_seconds` mezőt a régi rendszerrel való kompatibilitás
   miatt megtartjuk; az ütemezést a `kiosk-sync.timer` adja (alapból 10 perc).
+  A Samsung TV alkalmazás viszont ennyi másodpercenként olvassa újra a fájlt.
+- A `tv.panels` (opcionális) a **Samsung TV alkalmazás** négy osztása, sorban:
+  1 = bal felső, 2 = jobb felső, 3 = bal alsó, 4 = jobb alsó; `null` = üres.
+  Csak engedélyezett oldal választható (`sites` elem `allowed: false` nélkül,
+  vagy `hidden_urls` elem); a kiosk maga ezt a részt nem használja.
+  Részletek: [`../samsung-tv/README.md`](../samsung-tv/README.md).
 
 Kész, másolható példa: [`examples/allowlist.json`](examples/allowlist.json).
 A régi formátumú lista is működik változtatás nélkül.
@@ -625,6 +639,12 @@ domaineket, és vedd fel kézzel az Extra domainek közé.
 - **Extra domainek** – CDN/API domainek, amelyek nem jelennek meg a menüben;
 - **Rejtett URL-ek** – további engedélyezett, de nem látható címek;
 - az **Extra domainek** és **Rejtett URL-ek** sorai is sorszámozottak.
+- **Samsung TV – 4 osztás** – a TV alkalmazás 2×2-es képernyőjének
+  kicsinyített mása. Mind a négy osztásnál legördülő listából választható az
+  oldal az **Engedélyezve** pipás weboldalak (és a rejtett URL-ek) közül; a
+  ◀ ▶ gombokkal az oldal a szomszédos osztással cserél helyet. Ha egy már
+  kiválasztott oldalt utólag kitiltasz vagy törölsz, az osztás pirosan jelez,
+  és a mentés addig nem engedi tovább. A választás a `tv.panels` mezőbe kerül;
 - **Frissítés (másodperc)** – a `refresh_interval_seconds` értéke;
 - **Felbontás** – pl. `1366x768`; üres = automatikus. A kiosk a
   `wlr-randr`-ral próbálja beállítani a kimenetet (hardverfüggő);
@@ -1321,6 +1341,9 @@ működő KMS/DRM-et, virtuális gépben gyakran nem indul).
 - Az Office → PDF átalakítás nem helyettesít egy Wordöt; a hű megjelenéshez
   PDF-et érdemes feltölteni.
 - A proxy HTTPS-nél csak domain szinten szűr; útvonal-szintű tiltás nincs.
+- A Samsung TV négyosztásos kijelzője csak olyan oldalt tud megjeleníteni,
+  amely engedi a beágyazást (nincs `X-Frame-Options` / CSP `frame-ancestors`
+  tiltás). Lásd [`../samsung-tv/README.md`](../samsung-tv/README.md).
 - Ez a csomag **nem** tartalmazza a régi, X11/openbox alapú
   `kiosk-firefox-all.sh` funkcióit (pl. bejelentkezés-küldő). Az egy külön,
   Xorgos rendszer.

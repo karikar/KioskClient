@@ -98,6 +98,7 @@ MAX_BODY = 2 * 1024 * 1024
 MAX_SITES = 300
 MAX_EXTRA = 300
 MAX_HIDDEN = 300
+TV_PANELS = 4
 MAX_DISCOVER_BYTES = 2 * 1024 * 1024
 MAX_DISCOVER_CSS = 8
 MAX_DISCOVER_DOMAINS = 100
@@ -696,6 +697,8 @@ def validate_config(raw):
 
     sites = raw.get("sites")
     site_keys = set()
+    # Engedélyezett weboldalak (url_key -> cím): ezekből választható a TV panel.
+    allowed_pages = {}
     blocked_hosts = set()
     allowed_hosts = set()
     if not isinstance(sites, list):
@@ -729,6 +732,7 @@ def validate_config(raw):
                 blocked_hosts.add(host)
             else:
                 allowed_hosts.add(host)
+                allowed_pages.setdefault(key, str(title or "").strip())
 
     extra = raw.get("extra_domains", [])
     if not isinstance(extra, list):
@@ -784,6 +788,8 @@ def validate_config(raw):
                 errors.append("A(z) %d. rejtett URL már szerepel a weboldalak között." % index)
             hidden_keys.add(key)
             allowed_hosts.add(extract_host(url))
+            if re.match(r"^https?://", url.strip(), re.I):
+                allowed_pages.setdefault(key, str(title or "").strip())
 
     for blocked in sorted(blocked_hosts):
         for source in sorted(allowed_hosts):
@@ -816,7 +822,59 @@ def validate_config(raw):
     elif resolution.strip() and not valid_resolution(resolution):
         errors.append("A felbontás formátuma ilyen legyen: 1366x768 (vagy üres).")
 
+    errors.extend(validate_tv(raw.get("tv"), allowed_pages))
     return errors
+
+
+def validate_tv(tv, allowed_pages):
+    """A Samsung TV négyosztásos kijelzőjének panelei (opcionális "tv" rész)."""
+    if tv is None:
+        return []
+    if not isinstance(tv, dict):
+        return ["A tv rész egy objektum legyen."]
+    panels = tv.get("panels", [])
+    if not isinstance(panels, list):
+        return ["A tv.panels egy lista legyen."]
+    if len(panels) > TV_PANELS:
+        return ["A TV legfeljebb %d panelt tud megjeleníteni." % TV_PANELS]
+    errors = []
+    for index, item in enumerate(panels, 1):
+        if item is None:
+            continue
+        if not isinstance(item, dict):
+            errors.append("A(z) %d. TV panel üres vagy {title, url} objektum legyen." % index)
+            continue
+        url = item.get("url")
+        title = item.get("title", "")
+        if title is None:
+            title = ""
+        if not isinstance(url, str) or not isinstance(title, str):
+            errors.append("A(z) %d. TV panel érvénytelen." % index)
+            continue
+        if len(title.strip()) > 80:
+            errors.append("A(z) %d. TV panel címe legfeljebb 80 karakter." % index)
+        if not url.strip():
+            continue
+        if url_key(url) not in allowed_pages:
+            errors.append(
+                "A(z) %d. TV panel (%s) nem az engedélyezett weboldalak közül való."
+                % (index, url.strip()[:120])
+            )
+    return errors
+
+
+def normalize_tv(tv, allowed_pages):
+    panels = []
+    source = tv.get("panels", []) if isinstance(tv, dict) else []
+    for index in range(TV_PANELS):
+        item = source[index] if index < len(source) else None
+        url = str(item.get("url") or "").strip() if isinstance(item, dict) else ""
+        if not url:
+            panels.append(None)
+            continue
+        title = str(item.get("title") or "").strip() or allowed_pages.get(url_key(url), "")
+        panels.append({"title": title or url, "url": url})
+    return {"panels": panels}
 
 
 def normalize_config(raw):
@@ -846,7 +904,14 @@ def normalize_config(raw):
             if not url:
                 continue
             hidden.append({"title": title, "url": url} if title else url)
-    return {
+    pages = {}
+    for site in sites:
+        if site.get("allowed", True) is not False:
+            pages.setdefault(url_key(site["url"]), site["title"])
+    for item in hidden:
+        if isinstance(item, dict):
+            pages.setdefault(url_key(item["url"]), item["title"])
+    result = {
         "start_url": str(raw.get("start_url", "")).strip(),
         "sites": sites,
         "extra_domains": extra,
@@ -854,6 +919,10 @@ def normalize_config(raw):
         "refresh_interval_seconds": int(raw.get("refresh_interval_seconds", 300)),
         "resolution": valid_resolution(str(raw.get("resolution", ""))),
     }
+    # A "tv" rész csak akkor kerül a fájlba, ha van (vagy volt) beállítva.
+    if raw.get("tv") is not None:
+        result["tv"] = normalize_tv(raw.get("tv"), pages)
+    return result
 
 
 def save_github(config):

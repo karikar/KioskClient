@@ -19,5 +19,13 @@
   ],
   "extra_domains": [],
   "hidden_urls": [],
-  "refresh_interval_seconds": 300
+  "refresh_interval_seconds": 300,
+  "tv": {
+    "panels": [
+      { "title": "TippMix", "url": "https://www.tippmix.hu/" },
+      { "title": "Szerencsejáték", "url": "https://www.szerencsejatek.hu/" },
+      null,
+      null
+    ]
+  }
 }
