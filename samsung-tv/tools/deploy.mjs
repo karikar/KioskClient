@@ -37,12 +37,13 @@ const EM_CLI = path.join(STUDIO, 'tools', 'emulator', 'bin', IS_WIN ? 'em-cli.ba
 function parseArgs(argv) {
   const out = {
     target: 'emulator', ip: '', profile: '', vm: 'T-samsung-10.0-x86_64', bootTimeout: 900,
-    tokenFile: DEFAULT_TOKEN_FILE
+    tokenFile: DEFAULT_TOKEN_FILE, withToken: false
   };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, '');
     const value = argv[i + 1];
     if (key === 'boot-timeout') { out.bootTimeout = Number(value); i += 1; }
+    else if (key === 'with-token') out.withToken = true;
     else if (key === 'token-file') { out.tokenFile = path.resolve(value || ''); i += 1; }
     else if (key in out) { out[key] = value || ''; i += 1; }
     else fail(`Ismeretlen kapcsoló: ${argv[i]}`);
@@ -233,8 +234,9 @@ const opts = parseArgs(process.argv.slice(2));
 for (const tool of [TIZEN, SDB]) {
   if (!fs.existsSync(tool)) fail(`Nem található: ${tool} (állítsd be a TIZEN_STUDIO változót).`);
 }
-// A "csak csomag" (továbbadható) .wgt-be nem kerül token.
-build(opts.profile, opts.target === 'none' ? '' : opts.tokenFile);
+// A "csak csomag" (továbbadható) .wgt-be nem kerül token, kivéve --with-token
+// esetén (saját TV-re kézzel telepítendő csomag).
+build(opts.profile, opts.target === 'none' && !opts.withToken ? '' : opts.tokenFile);
 if (opts.target !== 'none') {
   const serial = opts.target === 'tv'
     ? await connectTv(opts.ip)

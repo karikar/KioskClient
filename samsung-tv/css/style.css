@@ -64,6 +64,7 @@ html, body {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6));
 }
 .cursor.visible { opacity: 1; }
+.cursor.clicking { filter: drop-shadow(0 0 8px #8ab4ff); }
 
 .panel-frame {
   position: absolute;
@@ -123,6 +124,7 @@ html, body {
   background: rgba(0, 0, 0, .85);
 }
 .settings[hidden] { display: none; }
+.settings-card label[hidden] { display: none; }
 .settings-card {
   width: 980px;
   padding: 36px 44px;

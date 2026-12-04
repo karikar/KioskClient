@@ -73,9 +73,13 @@ fájlba (egyetlen sor; a `*.token` szabály miatt a git kizárja). A
 telepítő szkript (`tools/deploy.mjs`, a Run and Debug konfigurációk) a TV-re
 vagy emulátorra telepítéskor beépíti a csomagba, így a TV-n nem kell
 beírni. Másik forrás: `--token-file <fájl>` vagy a `KIOSK_TV_TOKEN`
-környezeti változó. A „csak csomag” módba nem kerül token. A tokenes
-`.wgt` (`samsung-tv/.buildResult/`) ne kerüljön senkihez. Ha a TV-n
-a beállításokban kézzel is megadtál egy tokent, az az erősebb.
+környezeti változó. A „csak csomag – token nélkül, továbbadható” módba nem kerül token: az így készült .wgt-vel a TV privát repónál „GitHub HTTP 404” hibát ír. Saját TV-hez, kézi telepítéshez a „csak csomag (.wgt) tokennel – saját TV-hez” konfigurációt használd (`--target none --with-token`). A tokenes
+`.wgt` (`samsung-tv/.buildResult/`) ne kerüljön senkihez. Ha a csomagban
+van token, a TV nem kér tokent: a beállításokban a Token mező el sem
+látszik, egy korábban kézzel beírt token nem írja felül a beépítettet, és
+GitHub-hiba esetén sem ugrik fel a beállító képernyő (a hiba a
+státuszsorban látszik, a TV magától újrapróbálja). Lejárt tokennél cseréld
+a fájlt, és telepítsd újra.
 
 A token a TV saját tárolójában (localStorage) marad, a repóba nem kerül.
 Mivel a TV-n tárolódik, csak olvasási jogot adj neki, és csak erre az egy
@@ -168,16 +172,22 @@ máshol él az allowlist, csomagolás előtt ott is átírhatod őket. A tokent 
 | Gomb | Funkció |
 |---|---|
 | **◀ ▶ ▲ ▼** | kurzor mozgatása (nyomva tartva gyorsul); a kurzor alatti osztás kék keretet kap |
-| **OK** | a kurzor alatti osztás teljes képernyőre; újra OK = vissza a felosztáshoz |
+| **OK** | kattintás a kurzor alatti pontra, csak abban az osztásban (süti-ablak bezárása, gomb, link); a többi osztás változatlan marad. Ha a kurzor rejtve van, az első OK előhozza |
+| **OK hosszan** (kb. 1 mp) | a kurzor alatti osztás teljes képernyőre; **Vissza** = vissza a felosztáshoz |
+| **Sárga (C)** | a kurzor alatti osztás teljes képernyőre; újra = vissza a felosztáshoz (nagyítva is lehet kattintani) |
+| **CH ▲ / CH ▼** | a kurzor alatti oldal görgetése fel / le |
 | **Vissza** | nagyításból vissza a felosztáshoz; a beállításokból kilépés; a fő képernyőn kilépés az appból |
 | **Piros (A)** | beállítások (repó, token) |
 | **Zöld (B)** | azonnali frissítés: lista újraolvasása, minden osztás újratöltése |
 | **▲ ▼** (beállításokban) | mezőváltás |
 
-**Egér:** a távirányítós kurzor csak kijelöl és nagyít; a weboldalakon
-**belül kattintani** csak valódi, a TV-re dugott **USB- vagy Bluetooth-egérrel**
-lehet (a böngésző biztonsági szabályai nem engedik, hogy az app más oldalakba
-kattintson). Egérrel a linkek, gombok és a görgetés is működnek. Szöveget
+**Kattintás a távirányítóval:** a Tizen futtatókörnyezet engedi, hogy az app
+elérje a panelekben futó oldalakat, így az OK a kurzor alatti elemre kattint
+(emulátoron kipróbálva). Az új ablakba nyíló linkek a saját panelükben nyílnak
+meg, nem cserélik le az appot. Ha egy oldal mégsem érhető el, az OK a régi
+módon nagyít. **USB- vagy Bluetooth-egérrel** is lehet kattintani és görgetni.
+A panelben elnavigált oldal a következő teljes frissítésig (zöld gomb, vagy ha
+az admin felületen megváltozik az oldal) úgy marad. Szöveget
 beírni az oldalakba nem lehet: az app fél másodpercen belül visszaveszi a
 fókuszt, hogy a távirányító gombjai (főleg a Vissza) mindig hozzá érkezzenek.
 

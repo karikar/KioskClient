@@ -103,11 +103,21 @@
       "skipFiles": ["<node_internals>/**"]
     },
     {
-      "name": "📦 KIOSK TV: csak csomag (.wgt) készítése",
+      "name": "📦 KIOSK TV: csak csomag (.wgt) készítése – token nélkül, továbbadható",
       "type": "node",
       "request": "launch",
       "program": "${workspaceFolder}/samsung-tv/tools/deploy.mjs",
       "args": ["--target", "none", "--profile", "KarInfoTV"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      // Saját TV-hez: a token beépül, a TV nem kér tokent. Ezt a .wgt-t ne add tovább.
+      "name": "📦 KIOSK TV: csak csomag (.wgt) tokennel – saját TV-hez",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/samsung-tv/tools/deploy.mjs",
+      "args": ["--target", "none", "--with-token", "--profile", "KarInfoTV"],
       "console": "integratedTerminal",
       "skipFiles": ["<node_internals>/**"]
     }
