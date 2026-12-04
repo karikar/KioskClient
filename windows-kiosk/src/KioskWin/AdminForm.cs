@@ -10,10 +10,11 @@ internal enum AdminResult
 }
 
 /// <summary>
-/// Helyi admin felület (Ctrl+Alt+A, PIN után): GitHub forrás és token, PIN,
+/// Helyi admin felület (Ctrl+Alt+A, PIN után): GitHub forrás és tokenek, PIN,
 /// időzítések, kiosk mód, azonnali szinkron, kilépés, újraindítás/leállítás.
-/// Az allowlist tartalmát továbbra is a GitHubon (vagy a Debian kiosk admin
-/// felületén) kell szerkeszteni.
+/// A „Tartalom szerkesztése” gomb a Debian kioskéval azonos admin felületet
+/// nyitja meg (<see cref="AdminWebForm"/>): weboldalak, domainek, TV,
+/// dokumentumok, USB, programfrissítés.
 /// </summary>
 internal sealed class AdminForm : Form
 {
@@ -27,6 +28,8 @@ internal sealed class AdminForm : Form
     private readonly TextBox _path = new();
     private readonly TextBox _token = new() { UseSystemPasswordChar = true, PlaceholderText = "változatlan" };
     private readonly CheckBox _clearToken = new() { Text = "Token törlése (nyilvános repó)", AutoSize = true };
+    private readonly TextBox _writeToken = new() { UseSystemPasswordChar = true, PlaceholderText = "változatlan" };
+    private readonly CheckBox _clearWriteToken = new() { Text = "Írásjogú token törlése", AutoSize = true };
     private readonly NumericUpDown _syncMinutes = new() { Minimum = 1, Maximum = 1440 };
     private readonly NumericUpDown _bypassMinutes = new() { Minimum = 1, Maximum = 240 };
     private readonly CheckBox _kioskMode = new() { Text = "Kiosk mód (teljes képernyő, rendszerbillentyűk tiltása)", AutoSize = true };
@@ -99,6 +102,29 @@ internal sealed class AdminForm : Form
             });
         }
 
+        Section("Tartalom");
+        Full(new Label
+        {
+            Text = "Kezdőoldal, weboldalak, extra domainek, rejtett URL-ek, Samsung TV, helyi dokumentumok, " +
+                   "USB tallózó – ugyanaz a felület, mint a Debian kioskon. A mentés a GitHubra kerül " +
+                   "(ehhez írásjogú token kell, lent).",
+            AutoSize = true,
+            MaximumSize = new Size(640, 0),
+        });
+        var content = new Button
+        {
+            Text = "Tartalom szerkesztése…",
+            AutoSize = true,
+            MinimumSize = new Size(0, 44),
+            Padding = new Padding(10, 2, 10, 2),
+            Margin = new Padding(0, 6, 0, 0),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(0x0b, 0x57, 0xd0),
+            ForeColor = Color.White,
+        };
+        content.Click += (_, _) => OpenContentEditor();
+        Full(content);
+
         Section("Kiosk");
         Row("Megjelenített név", _siteName);
         Row("Szinkron (perc)", _syncMinutes);
@@ -113,6 +139,8 @@ internal sealed class AdminForm : Form
         Row("Fájl", _path);
         Row("Token (Contents: Read-only)", _token);
         Full(_clearToken);
+        Row("Írásjogú token (Read and write)", _writeToken);
+        Full(_clearWriteToken);
 
         Section("Admin PIN (4–8 számjegy)");
         Row("Új PIN", _pin1);
@@ -267,7 +295,7 @@ internal sealed class AdminForm : Form
         var cached = GitHubSync.LoadCached();
         var lines = new List<string>
         {
-            $"Token: {(_config.HasToken ? "beállítva" : "nincs")} · PIN: {(_config.HasPin ? "beállítva" : "NINCS")}",
+            $"Token: {(_config.HasToken ? "beállítva" : "nincs")} · Írásjogú token: {(_config.HasWriteToken ? "beállítva" : "nincs")} · PIN: {(_config.HasPin ? "beállítva" : "NINCS")}",
             cached != null
                 ? $"Betöltött lista: {cached.SiteCount} oldal, {cached.Domains.Count} domain"
                 : "Betöltött lista: nincs (még nem sikerült szinkronizálni)",
@@ -302,6 +330,8 @@ internal sealed class AdminForm : Form
 
         if (_clearToken.Checked) c.SetToken(null);
         else if (_token.Text.Trim().Length > 0) c.SetToken(_token.Text);
+        if (_clearWriteToken.Checked) c.SetWriteToken(null);
+        else if (_writeToken.Text.Trim().Length > 0) c.SetWriteToken(_writeToken.Text);
 
         if (_pin1.Text.Length > 0 || _pin2.Text.Length > 0)
         {
@@ -342,6 +372,24 @@ internal sealed class AdminForm : Form
         UpdatedConfig = c;
         Result = AdminResult.Saved;
         Close();
+    }
+
+    /// <summary>
+    /// A tartalomszerkesztő a mezőkben éppen beírt beállításokkal (forrás, tokenek)
+    /// dolgozik; ezek a „Mentés” gombbal maradnak meg tartósan.
+    /// </summary>
+    private void OpenContentEditor()
+    {
+        var c = BuildConfig();
+        if (c == null) return;
+        using var editor = new AdminWebForm(() => c, async () =>
+        {
+            var r = await _syncNow(c);
+            UpdateStatus(r.Ok ? $"Szinkron a mentés után: OK – {r.Message}" : $"Szinkron a mentés után: HIBA – {r.Message}");
+        });
+        editor.ShowDialog(this);
+        UpdateStatus(null);
+        ShowUpdateStatus(null);
     }
 
     private async Task SyncNow()

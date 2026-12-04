@@ -21,6 +21,12 @@ internal sealed class KioskConfig
     /// <summary>DPAPI-val (LocalMachine) titkosított token, base64.</summary>
     public string? TokenProtected { get; set; }
 
+    /// <summary>
+    /// Írásjogú (Contents: Read and write) token az admin felület „Mentés a GitHubra”
+    /// gombjához; DPAPI-val (LocalMachine) titkosítva, base64.
+    /// </summary>
+    public string? WriteTokenProtected { get; set; }
+
     public string? PinHash { get; set; }
     public string? PinSalt { get; set; }
     public int PinIterations { get; set; } = 100_000;
@@ -42,6 +48,9 @@ internal sealed class KioskConfig
 
     [JsonIgnore]
     public bool HasToken => !string.IsNullOrEmpty(TokenProtected);
+
+    [JsonIgnore]
+    public bool HasWriteToken => !string.IsNullOrEmpty(WriteTokenProtected);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -92,34 +101,39 @@ internal sealed class KioskConfig
 
     // --- token ---------------------------------------------------------------
 
-    public string? GetToken()
+    public string? GetToken() => Unprotect(TokenProtected, Entropy, "token");
+
+    public void SetToken(string? token) => TokenProtected = Protect(token, Entropy);
+
+    public string? GetWriteToken() => Unprotect(WriteTokenProtected, WriteEntropy, "írásjogú token");
+
+    public void SetWriteToken(string? token) => WriteTokenProtected = Protect(token, WriteEntropy);
+
+    private static string? Unprotect(string? value, byte[] entropy, string what)
     {
-        if (!HasToken) return null;
+        if (string.IsNullOrEmpty(value)) return null;
         try
         {
-            var bytes = ProtectedData.Unprotect(Convert.FromBase64String(TokenProtected!), Entropy, DataProtectionScope.LocalMachine);
+            var bytes = ProtectedData.Unprotect(Convert.FromBase64String(value), entropy, DataProtectionScope.LocalMachine);
             return Encoding.UTF8.GetString(bytes);
         }
         catch (Exception ex)
         {
-            Log.Error($"A token nem fejthető vissza (más gépről másolt config?): {ex.Message}");
+            Log.Error($"A(z) {what} nem fejthető vissza (más gépről másolt config?): {ex.Message}");
             return null;
         }
     }
 
-    public void SetToken(string? token)
+    private static string? Protect(string? token, byte[] entropy)
     {
         token = token?.Trim();
-        if (string.IsNullOrEmpty(token))
-        {
-            TokenProtected = null;
-            return;
-        }
-        var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(token), Entropy, DataProtectionScope.LocalMachine);
-        TokenProtected = Convert.ToBase64String(bytes);
+        if (string.IsNullOrEmpty(token)) return null;
+        var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(token), entropy, DataProtectionScope.LocalMachine);
+        return Convert.ToBase64String(bytes);
     }
 
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("KioskClient.Windows.GitHubToken");
+    private static readonly byte[] WriteEntropy = Encoding.UTF8.GetBytes("KioskClient.Windows.GitHubWriteToken");
 
     // --- PIN -----------------------------------------------------------------
 

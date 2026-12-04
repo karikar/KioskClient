@@ -22,6 +22,10 @@
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
+  /* Platformfüggő súgószövegek: a /version válaszának "platform" mezője dönt
+     (a Windows kliens ugyanezt az oldalt használja). */
+  html:not([data-platform="windows"]) .only-windows,
+  html[data-platform="windows"] .only-debian { display: none !important; }
   html, body { min-height: 100%; }
   body {
     margin: 0;
@@ -675,9 +679,13 @@
         <h2>Helyi dokumentumok</h2>
         <button class="secondary" id="docs-refresh" type="button">Frissítés</button>
       </div>
-      <p class="hint">A fájlt tedd a szerveroldali inboxba USB-ről vagy SSH-val
+      <p class="hint only-debian">A fájlt tedd a szerveroldali inboxba USB-ről vagy SSH-val
         (<code>/srv/kiosk/inbox</code>), majd itt frissíts és dolgozd fel.
         Az Office-fájlokból PDF készül.</p>
+      <p class="hint only-windows">A fájlt másold a gép inbox mappájába
+        (<code>%ProgramData%\KioskClient\inbox</code>), vagy hozd be az USB tallózóval,
+        majd itt frissíts és dolgozd fel. Az Office-fájlokból PDF készül, ha a gépen
+        telepítve van a LibreOffice.</p>
       <div class="docs-toolbar">
         <button class="secondary" id="docs-inbox-refresh" type="button">Beérkezők frissítése</button>
         <button class="primary" id="docs-process" type="button">Beérkezők feldolgozása</button>
@@ -699,8 +707,9 @@
       </div>
       <p class="hint">Dugd be az USB-t: néhány másodperc múlva itt megjelennek a rajta lévő
         dokumentumok. Pipáld ki, amit be akarsz tenni a <strong>Helyi dokumentumok</strong> közé,
-        majd <strong>Kijelöltek bemásolása</strong>. Az USB csak olvasva van csatolva, rajta semmi
-        nem változik. Kihúzás előtt nyomd meg a <strong>Kiadás</strong> gombot.</p>
+        majd <strong>Kijelöltek bemásolása</strong>. <span class="only-debian">Az USB csak olvasva van csatolva, rajta semmi
+        nem változik.</span><span class="only-windows">Az USB-ről csak olvasunk, rajta semmi
+        nem változik.</span> Kihúzás előtt nyomd meg a <strong>Kiadás</strong> gombot.</p>
       <label class="usb-mode">
         <input type="checkbox" id="usb-auto">
         <span>Automatikus import: bedugáskor <em>minden</em> támogatott fájl bekerül (kiválasztás nélkül)</span>
@@ -722,8 +731,11 @@
                  placeholder="1366x768">
         </label>
       </div>
-      <p class="hint">Felbontás: üres = automatikus. A kiosk a <code>wlr-randr</code>-ral próbálja
+      <p class="hint only-debian">Felbontás: üres = automatikus. A kiosk a <code>wlr-randr</code>-ral próbálja
         beállítani; hardver- és kijelzőfüggő.</p>
+      <p class="hint only-windows">Felbontás: üres = automatikus. A Debian kioskok
+        <code>wlr-randr</code>-ral állítják be; a Windows kliens a Windows felbontását nem módosítja.
+        A frissítési időt a Windows kliens a saját „Szinkron (perc)” beállításából veszi.</p>
     </section>
 
     <section class="card" id="update-card">
@@ -736,8 +748,11 @@
         <button class="primary" id="update-start" type="button" disabled>Frissítés most</button>
       </div>
       <p class="hint" id="update-status"></p>
-      <p class="hint">A frissítés néhány percig tart; a végén a böngésző újraindul.
+      <p class="hint only-debian">A frissítés néhány percig tart; a végén a böngésző újraindul.
         Ez a gomb a karbantartási ablakot (<code>UPDATE_WINDOW</code>) nem várja meg.
+        Ez a rész nem a GitHubra mentéshez tartozik.</p>
+      <p class="hint only-windows">A frissítés néhány percig tart; a végén a kiosk újraindul.
+        Ez a gomb a karbantartási ablakot nem várja meg (install.ps1 <code>-UpdateWindow</code>).
         Ez a rész nem a GitHubra mentéshez tartozik.</p>
     </section>
 
@@ -1273,6 +1288,7 @@
   }
 
   function showVersion(data) {
+    if (data.platform) document.documentElement.setAttribute('data-platform', data.platform);
     var resultText = updateResultText;
     var newer = !!(data.latest && data.latest !== data.version &&
       (data.available || data.result === 'available' || data.result === 'waiting-window' ||
@@ -1343,7 +1359,7 @@
       setStatus('', '');
       if (!meta.has_write_token) {
         setStatus('Figyelem: nincs beállítva írásjogú GitHub token, a mentés nem fog működni. ' +
-          'Futtasd: kiosk-admin.sh set-write-token', 'err');
+          (meta.write_token_hint || 'Futtasd: kiosk-admin.sh set-write-token'), 'err');
       }
     }).catch(function (err) {
       setStatus('Hiba: ' + err.message, 'err');

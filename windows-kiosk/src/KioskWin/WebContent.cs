@@ -29,6 +29,7 @@ internal static class WebContent
         [".jpg"] = "Kép", [".jpeg"] = "Kép", [".png"] = "Kép", [".gif"] = "Kép",
         [".webp"] = "Kép", [".svg"] = "Kép", [".bmp"] = "Kép",
         [".mp4"] = "Videó", [".m4v"] = "Videó", [".webm"] = "Videó", [".ogv"] = "Videó", [".mov"] = "Videó",
+        [".mkv"] = "Videó", [".avi"] = "Videó",
         [".mp3"] = "Hang", [".wav"] = "Hang", [".m4a"] = "Hang", [".ogg"] = "Hang",
     };
 

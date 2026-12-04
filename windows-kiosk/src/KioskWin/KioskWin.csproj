@@ -27,6 +27,8 @@
     <EmbeddedResource Include="../../../debian-kiosk/web/style.css" LogicalName="web/style.css" />
     <EmbeddedResource Include="../../../debian-kiosk/web/clock.js" LogicalName="web/clock.js" />
     <EmbeddedResource Include="../../../debian-kiosk/web/theme.js" LogicalName="web/theme.js" />
+    <!-- Az admin felület ugyanaz, mint a Debian kioskon (AdminWebForm). -->
+    <EmbeddedResource Include="../../../debian-kiosk/web/admin.html" LogicalName="web/admin.html" />
     <EmbeddedResource Include="web/*" LogicalName="web/%(Filename)%(Extension)" />
   </ItemGroup>
 

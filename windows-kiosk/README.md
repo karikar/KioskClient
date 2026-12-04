@@ -20,8 +20,10 @@ Samsung TV. A kezdőlap, a dokumentumlista és a téma is ugyanaz.
 | Vissza / Előre / ⌂ Kezdőlap + könyvjelzők | felső sáv: Vissza, Előre, Kezdőlap, **Engedélyezett oldalak ▾**, Frissítés |
 | PIN-es szabad böngészés (15 perc) + lakat | ugyanígy; a felső sávban visszaszámláló és **Lezárás** gomb |
 | látható, de tiltott oldal (`allowed: false`) | csempe **PIN** jelvénnyel, kattintásra PIN-ablak |
-| Ctrl+Alt+A admin (PIN) | Ctrl+Alt+A → PIN → helyi beállítások (lásd lent) |
+| Ctrl+Alt+A admin (PIN) | Ctrl+Alt+A → PIN → helyi beállítások + **Tartalom szerkesztése…** (ugyanaz a webes admin, lásd lent) |
 | Helyi dokumentumok | `C:\ProgramData\KioskClient\docs`: PDF, kép, videó, hang a beépített nézőben |
+| Dokumentum-beérkező (`inbox`) + Office → PDF | `C:\ProgramData\KioskClient\inbox`; Office-fájlokhoz LibreOffice kell |
+| USB-import (kézi / automatikus) | cserélhető meghajtók, ugyanazzal a kezelőfelülettel; biztonságos eltávolítás |
 | nincs menü, címsor, jobb klikk, fejlesztői eszköz | ugyanígy; új ablak helyett ugyanabban a nézetben nyílik; letöltés tiltva |
 | `kiosk-update.timer` önfrissítés GitHub Release-ből | `KioskClient-Update` ütemezett feladat (SYSTEM, óránként), lásd [Önfrissítés](#önfrissítés) |
 
@@ -84,6 +86,7 @@ Eltávolítás: `.\uninstall.ps1` (az adatokkal együtt: `.\uninstall.ps1 -Purge
 | `C:\ProgramData\KioskClient\config.json` | beállítások; a token DPAPI-val titkosítva, a PIN sózott PBKDF2-hash |
 | `C:\ProgramData\KioskClient\state\allowlist.json` | a legutóbbi érvényes (normalizált) lista |
 | `C:\ProgramData\KioskClient\docs\` | helyi dokumentumok |
+| `C:\ProgramData\KioskClient\inbox\` | beérkező dokumentumok (feldolgozás után → `docs`, hibásak → `inbox\processed`) |
 | `C:\ProgramData\KioskClient\logs\kiosk.log` | napló |
 | `%LOCALAPPDATA%\KioskClient\WebView2\` | böngészőprofil (sütik, téma), felhasználónként |
 
@@ -98,6 +101,8 @@ PIN után:
   tiltása) – kikapcsolva normál ablakban fut, teszteléshez;
 - **Csak az engedélyezett domainek** – kikapcsolva nincs szűrés;
 - GitHub forrás és token, PIN csere;
+- **Írásjogú token** (`Contents: Read and write`) – a tartalom mentéséhez;
+- **Tartalom szerkesztése…** – lásd lent;
 - **Szinkron most**, állapot (utolsó szinkron, betöltött oldalak száma);
 - **Programfrissítés**: telepített verzió, utolsó ellenőrzés eredménye,
   **Frissítés keresése** és **Frissítés most**;
@@ -106,9 +111,30 @@ PIN után:
 Az admin a Start menü **KIOSK admin** parancsikonjával (`KioskClient.exe
 --admin`) is megnyitható, a kiosk futása nélkül.
 
-> Az allowlist *tartalmát* (oldalak, extra domainek, rejtett URL-ek, TV
-> panelek) továbbra is a Debian kiosk admin felülete vagy közvetlenül a
-> GitHub szerkeszti; a Windows-kliens ezt csak olvassa.
+### Tartalom szerkesztése
+
+A **Tartalom szerkesztése…** gomb a Debian kiosk admin felületét
+(`debian-kiosk/web/admin.html`, a programba ágyazva) nyitja meg egy külön
+WebView2 ablakban; a PIN-t nem kéri újra. Ugyanaz minden lehetőség:
+
+- oldalak, kezdőlap-csempék, `allowed: false`, extra domainek, rejtett URL-ek,
+  **domain-felderítés** (az oldal által betöltött külső domainek), TV panelek;
+- **Mentés a GitHubra** – ellenőrzés + normalizálás (a Python változattal
+  bájtra azonos kimenet), majd commit a beállított ágra, utána azonnali szinkron.
+  Ehhez **írásjogú token** kell (fine-grained PAT, csak erre a repóra,
+  `Contents: Read and write`); az olvasási token maradhat csak olvasó;
+- **Dokumentumok**: lista, törlés, a beérkező mappa feldolgozása;
+- **USB**: meghajtók és fájlok böngészése, importálás, automatikus import
+  mód, biztonságos eltávolítás;
+- **Programfrissítés**, **újraindítás / leállítás**, téma.
+
+Eltérések a Debian kiosktól:
+
+- a *képernyőfelbontás* mezőt a Windows-kliens nem alkalmazza (a Windows
+  kijelzőbeállítása marad);
+- a *frissítési időköz* helyett a helyi **Szinkron (perc)** beállítás számít;
+- Word/Excel/PowerPoint → PDF átalakításhoz a **LibreOffice** legyen
+  telepítve (`soffice.exe`); nélküle csak a PDF, kép, videó, hang kerül át.
 
 ---
 
@@ -246,6 +272,13 @@ src/KioskWin/SelfUpdate.cs     önfrissítés GitHub Release-ből (update.json)
 src/KioskWin/WebContent.cs     kezdőlap, dokumentumlista generálása
 src/KioskWin/web/              win.js (híd a helyi oldalak és az app között), blocked.html
 src/KioskWin/AdminForm.cs      helyi admin felület
+src/KioskWin/AdminWebForm.cs   tartalomszerkesztő (beágyazott admin.html WebView2-ben)
+src/KioskWin/AdminBackend.cs   a kiosk-admin-ui.py végpontjainak megfelelője
+src/KioskWin/AdminConfig.cs    validate_config / normalize_config
+src/KioskWin/AdminGitHub.cs    allowlist letöltése / mentése (Contents API)
+src/KioskWin/SiteDiscovery.cs  domain-felderítés
+src/KioskWin/DocsInbox.cs      beérkező dokumentumok, Office → PDF
+src/KioskWin/UsbDrives.cs      USB-import, biztonságos eltávolítás
 src/KioskWin/PinDialog.cs      PIN-kérő számbillentyűzettel
 src/KioskWin/KeyboardLock.cs   rendszerbillentyűk tiltása kiosk módban
 src/KioskWin/KioskConfig.cs    config.json, DPAPI token, PIN-hash

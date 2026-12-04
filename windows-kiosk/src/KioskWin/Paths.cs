@@ -17,15 +17,21 @@ internal static class Paths
     public static string LastSyncFile => Path.Combine(StateDir, "last-sync.json");
     public static string WebDir => Path.Combine(Root, "web");
     public static string DocsDir => Path.Combine(Root, "docs");
+    /// <summary>Beérkező dokumentumok (USB-ről, kézzel): az admin felület innen dolgozza fel őket.</summary>
+    public static string InboxDir => Path.Combine(Root, "inbox");
     public static string LogDir => Path.Combine(Root, "logs");
 
     /// <summary>A WebView2 profil felhasználónként külön (sütik, localStorage).</summary>
     public static string WebViewDataDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KioskClient", "WebView2");
 
+    /// <summary>Az admin felület (tartalomszerkesztő) külön WebView2 profilja.</summary>
+    public static string AdminWebViewDataDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KioskClient", "WebView2-admin");
+
     public static void Ensure()
     {
-        foreach (var dir in new[] { Root, StateDir, WebDir, DocsDir, LogDir })
+        foreach (var dir in new[] { Root, StateDir, WebDir, DocsDir, InboxDir, LogDir })
         {
             Directory.CreateDirectory(dir);
         }

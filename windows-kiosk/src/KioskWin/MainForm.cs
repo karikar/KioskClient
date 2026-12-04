@@ -49,6 +49,8 @@ internal sealed class MainForm : Form
     private readonly ContextMenuStrip _sitesMenu = new();
     private readonly System.Windows.Forms.Timer _syncTimer = new();
     private readonly System.Windows.Forms.Timer _tick = new() { Interval = 1000 };
+    private readonly System.Windows.Forms.Timer _usbTimer = new() { Interval = 3000 };
+    private bool _usbBusy;
     private DateTime _statusUntil = DateTime.MinValue;
 
     public int ExitCode { get; private set; } = ExitCodes.Exit;
@@ -106,6 +108,7 @@ internal sealed class MainForm : Form
 
         _syncTimer.Tick += async (_, _) => await SyncAsync(userInitiated: false);
         _tick.Tick += (_, _) => OnTick();
+        _usbTimer.Tick += async (_, _) => await PollUsbAsync();
 
         ApplyWindowMode();
     }
@@ -188,6 +191,7 @@ internal sealed class MainForm : Form
         _syncTimer.Interval = _config.SyncMinutes * 60_000;
         _syncTimer.Start();
         _tick.Start();
+        _usbTimer.Start();
         await SyncAsync(userInitiated: false);
     }
 
@@ -541,6 +545,41 @@ internal sealed class MainForm : Form
         }
     }
 
+    // --- USB automatikus import -------------------------------------------------
+
+    /// <summary>
+    /// Az admin felületen bekapcsolható „Automatikus import” mód: a bedugott USB
+    /// minden támogatott fájlja a helyi dokumentumok közé kerül.
+    /// </summary>
+    private async Task PollUsbAsync()
+    {
+        if (_usbBusy) return;
+        _usbBusy = true;
+        try
+        {
+            var (copied, detail) = await Task.Run(() =>
+            {
+                var c = UsbDrives.PollAutoImport();
+                return c.Count > 0 ? (c, DocsInbox.Process().Detail) : (c, "");
+            });
+            if (copied.Count == 0) return;
+            Toast(detail.Length == 0
+                ? $"USB: {copied.Count} fájl bekerült a helyi dokumentumok közé."
+                : $"USB: {copied.Count} fájl bemásolva, de nem mind dolgozható fel: {detail}");
+            if (_web.CoreWebView2 is { } core && IsInternal(core.Source, WebContent.DocsPath)) GoDocs();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"USB figyelés hiba: {ex.Message}");
+        }
+        finally
+        {
+            _usbBusy = false;
+        }
+    }
+
+    private void GoDocs() => Navigate(WebContent.DocsUrl);
+
     // --- admin ----------------------------------------------------------------
 
     private bool _adminOpen;
@@ -635,6 +674,7 @@ internal sealed class MainForm : Form
             _keyboardLock?.Dispose();
             _syncTimer.Dispose();
             _tick.Dispose();
+            _usbTimer.Dispose();
             _sitesMenu.Dispose();
         }
         base.Dispose(disposing);
