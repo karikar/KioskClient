@@ -57,11 +57,12 @@ internal sealed class AdminForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 11f);
         BackColor = Color.White;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Padding = new Padding(16);
+        Padding = new Padding(16, 16, 16, 12);
 
-        var grid = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
+        // A beállítások görgethető részben vannak, a gombsor mindig látszik alul:
+        // kisebb képernyőn (vagy nagy méretezésnél) sem lóg ki semmi.
+        var grid = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Location = new Point(0, 0) };
+        _grid = grid;
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 420));
 
@@ -172,7 +173,8 @@ internal sealed class AdminForm : Form
         Section("Állapot");
         Full(_status);
 
-        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0), WrapContents = true };
+        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Bottom, Padding = new Padding(0, 12, 0, 0), WrapContents = true };
+        _buttons = buttons;
         Button Btn(string text, EventHandler onClick, bool primary = false)
         {
             var b = new Button
@@ -196,14 +198,35 @@ internal sealed class AdminForm : Form
         Btn("Kilépés a kioskból", (_, _) => ExitKiosk());
         Btn("Windows újraindítása", (_, _) => Power(restart: true));
         Btn("Leállítás", (_, _) => Power(restart: false));
-        Full(buttons);
 
-        Controls.Add(grid);
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        scroll.Controls.Add(grid);
+        Controls.Add(scroll);
+        Controls.Add(buttons);
         AcceptButton = save;
 
         LoadValues();
         UpdateStatus(null);
         ShowUpdateStatus(null);
+    }
+
+    private readonly TableLayoutPanel _grid;
+    private readonly FlowLayoutPanel _buttons;
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        // Méret a tartalomhoz, de legfeljebb a képernyő munkaterülete.
+        var area = Screen.FromControl(this).WorkingArea;
+        var gridSize = _grid.PreferredSize;
+        var chrome = Size - ClientSize;
+        var width = Math.Min(gridSize.Width + SystemInformation.VerticalScrollBarWidth + Padding.Horizontal,
+                             area.Width - chrome.Width);
+        var buttonsHeight = _buttons.GetPreferredSize(new Size(width - Padding.Horizontal, 0)).Height;
+        var height = Math.Min(gridSize.Height + buttonsHeight + Padding.Vertical,
+                              area.Height - chrome.Height);
+        ClientSize = new Size(width, height);
+        Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
     }
 
     private void LoadValues()
